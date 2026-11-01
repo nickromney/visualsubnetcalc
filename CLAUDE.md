@@ -31,7 +31,7 @@ The calculator supports multiple cloud provider modes with different subnet rest
 
 ```bash
 cd src
-nvm use                    # Use Node.js version 20 (if using nvm)
+nvm use 24.19.0            # Match .node-version (nvm does not read that file)
 npm install               # Install dependencies (includes global sass installation)
 npm run build             # Compile SCSS to CSS and copy dependencies to dist/
 ```

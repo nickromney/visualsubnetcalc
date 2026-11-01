@@ -86,7 +86,7 @@ If you have a more opinionated best-practice way to lay out this repository plea
 Build prerequisites:
 
 - (Optional but recommended) NVM to manage node version
-- node.js (version 20) and associated NPM.
+- Node.js 24.19.0 and npm 11 or newer. The repository pins Node.js in `.node-version`; nvm users should run `nvm use 24.19.0` because nvm does not read that file.
 - sass (Globally installed, following instructions below.)
 
 Compile from source:
@@ -97,7 +97,7 @@ Compile from source:
 # Change to the repository directory
 > cd visualsubnetcalc
 # Use recommended NVM version
-> nvm use
+> nvm use 24.19.0
 # Stay at the repository root, where package.json lives
 # Install Bootstrap
 > npm install

@@ -35,7 +35,7 @@ To prove a change in the served page, run `make verify` (or `make verify-dry-run
 
 ```bash
 # Run from the repository root, where package.json lives.
-nvm use                    # Use Node.js version 20 (if using nvm)
+nvm use 24.19.0            # Match .node-version (nvm does not read that file)
 npm install               # Install declared local dependencies, including sass
 npm run build             # Compile SCSS to CSS and copy dependencies to dist/
 ```
