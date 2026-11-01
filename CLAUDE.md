@@ -30,9 +30,9 @@ The calculator supports multiple cloud provider modes with different subnet rest
 ### Setup and Build
 
 ```bash
-cd src
+# Run from the repository root, where package.json lives.
 nvm use                    # Use Node.js version 20 (if using nvm)
-npm install               # Install dependencies (includes global sass installation)
+npm install               # Install declared local dependencies, including sass
 npm run build             # Compile SCSS to CSS and copy dependencies to dist/
 ```
 
@@ -40,7 +40,7 @@ npm run build             # Compile SCSS to CSS and copy dependencies to dist/
 
 ```bash
 # Basic HTTP server
-npm start                 # Serves from ../dist on http://localhost:8080
+npm start                 # Serves root dist/ on http://localhost:8080
 
 # HTTPS server (required for clipboard features)
 npm run setup:certs       # One-time: Generate local certificates (requires mkcert)
@@ -62,12 +62,13 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 
 ```
 /
+├── package.json             # Root dependencies and scripts
+├── playwright.config.ts     # Root test configuration
 ├── src/                     # SOURCE FILES - EDIT THESE
-│   ├── package.json          # Dependencies and scripts
+│   ├── package.json          # Docker image build only; tests run from the root
 │   ├── index.html           # Main application HTML source
 │   ├── js/
 │   │   └── main.js         # Core application logic SOURCE
-│   ├── playwright.config.ts  # Test configuration
 │   ├── scss/
 │   │   └── custom.scss      # Custom Bootstrap styling
 │   └── tests/               # Playwright test specs
