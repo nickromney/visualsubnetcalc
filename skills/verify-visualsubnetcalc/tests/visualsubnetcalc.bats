@@ -32,7 +32,8 @@ setup() {
   printf 'keep\n' > "$VERIFY_BASE_DIR/app-run/state/user-data"
   run "$BASH32" "$SCRIPT" --execute verify
   [ "$status" -eq 1 ]
-  [[ "$output" == *"run directory is not empty; refusing to overwrite"* ]]
+  # verify-kit >= 1.3.0 refuses existing run state while claiming the run, before control.sh runs.
+  [[ "$output" == *"run app-run already has state or evidence; use a new run id"* ]]
   [ "$(cat "$VERIFY_BASE_DIR/app-run/state/user-data")" = keep ]
   [ "$(cat "$VERIFY_BASE_DIR/app-run/state/.verify-output-owner")" = "visualsubnetcalc:app-run" ]
 }
@@ -154,7 +155,8 @@ helper() {
   printf 'keep\n' > "$VERIFY_BASE_DIR/app-run/state/user-data"
   run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" "$BASH32" "$SCRIPT" --execute launch
   [ "$status" -eq 1 ]
-  [[ "$output" == *"run directory is not empty; refusing to overwrite"* ]]
+  # verify-kit >= 1.3.0 refuses existing run state while claiming the run, before control.sh runs.
+  [[ "$output" == *"run app-run already has state or evidence; use a new run id"* ]]
   [ "$(cat "$VERIFY_BASE_DIR/app-run/state/user-data")" = keep ]
 }
 
@@ -165,7 +167,8 @@ helper() {
   ln -s "$BATS_TEST_TMPDIR/outside" "$VERIFY_BASE_DIR/app-run"
   run env PATH="$BATS_TEST_TMPDIR/bin:$PATH" "$BASH32" "$SCRIPT" --execute launch
   [ "$status" -eq 1 ]
-  [[ "$output" == *"run state contains a symlink"* ]]
+  # verify-kit >= 1.3.0 refuses the symlinked run directory while claiming the run.
+  [[ "$output" == *"run app-run already has state or evidence; use a new run id"* ]]
   [ -L "$VERIFY_BASE_DIR/app-run" ]
   [ "$(cat "$BATS_TEST_TMPDIR/outside/state/user-data")" = keep ]
 }
