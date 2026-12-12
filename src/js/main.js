@@ -1,5 +1,4 @@
 let subnetMap = {};
-let subnetNotes = {};
 let maxNetSize = 0;
 let infoColumnCount = 5  // Default without additional columns
 let additionalColumnsVisible = false;
@@ -236,47 +235,17 @@ $('#btn_go').on('click', function() {
 
 })
 
-$('#dropdown_standard').click(function() {
-    previousOperatingMode = operatingMode;
-    operatingMode = 'Standard';
+for (const mode of ['Standard', 'AZURE', 'AWS', 'OCI']) {
+    $('#dropdown_' + mode.toLowerCase()).click(function() {
+        previousOperatingMode = operatingMode;
+        operatingMode = mode;
 
-    if(!switchMode(operatingMode)) {
-        operatingMode = previousOperatingMode;
-        $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
-    }
-
-});
-
-$('#dropdown_azure').click(function() {
-    previousOperatingMode = operatingMode;
-    operatingMode = 'AZURE';
-
-    if(!switchMode(operatingMode)) {
-        operatingMode = previousOperatingMode;
-        $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
-    }
-
-});
-
-$('#dropdown_aws').click(function() {
-    previousOperatingMode = operatingMode;
-    operatingMode = 'AWS';
-
-    if(!switchMode(operatingMode)) {
-        operatingMode = previousOperatingMode;
-        $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
-    }
-});
-
-$('#dropdown_oci').click(function() {
-    previousOperatingMode = operatingMode;
-    operatingMode = 'OCI';
-
-    if(!switchMode(operatingMode)) {
-        operatingMode = previousOperatingMode;
-        $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
-    }
-});
+        if(!switchMode(operatingMode)) {
+            operatingMode = previousOperatingMode;
+            $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
+        }
+    });
+}
 
 $('#importBtn').on('click', function() {
     importConfig(JSON.parse($('#importExportArea').val()))
@@ -1497,19 +1466,15 @@ function subnet_usable_first(network, netSize, operatingMode) {
         // Azure reserves 3 additional IPs
         // https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet
         // OCI reserves 2 additional IPs
-        //return network + (operatingMode == 'Standard' ? 1 : 4);
         switch (operatingMode) {
             case 'AWS':
             case 'AZURE':
                 return network + 4;
-                break;
             case 'OCI':
                 return network + 2;
-                break;
             default:
                 return network + 1;
-                break;
-        }            
+        }
     } else {
         return network;
     }
@@ -1663,16 +1628,13 @@ function mutate_subnet_map(verb, network, subnetTree, propValue = '') {
                     // Options:
                     //   [ Selected ] Copy note to both children and delete parent note
                     //   [ Possible ] Blank out the new and old subnet notes
-                    if (subnetTree[mapKey].hasOwnProperty('_note')) {
-                        subnetTree[mapKey][new_networks[0]]['_note'] = subnetTree[mapKey]['_note']
-                        subnetTree[mapKey][new_networks[1]]['_note'] = subnetTree[mapKey]['_note']
+                    for (const prop of ['_note', '_color']) {
+                        if (subnetTree[mapKey].hasOwnProperty(prop)) {
+                            subnetTree[mapKey][new_networks[0]][prop] = subnetTree[mapKey][prop]
+                            subnetTree[mapKey][new_networks[1]][prop] = subnetTree[mapKey][prop]
+                        }
+                        delete subnetTree[mapKey][prop]
                     }
-                    delete subnetTree[mapKey]['_note']
-                    if (subnetTree[mapKey].hasOwnProperty('_color')) {
-                        subnetTree[mapKey][new_networks[0]]['_color'] = subnetTree[mapKey]['_color']
-                        subnetTree[mapKey][new_networks[1]]['_color'] = subnetTree[mapKey]['_color']
-                    }
-                    delete subnetTree[mapKey]['_color']
                 } else {
                     switch (operatingMode) {
                         case 'AWS':
@@ -1700,17 +1662,11 @@ function mutate_subnet_map(verb, network, subnetTree, propValue = '') {
                     '_note': get_consolidated_property(subnetTree[mapKey], '_note'),
                     '_color': get_consolidated_property(subnetTree[mapKey], '_color')
                 }
-            } else if (verb === 'note') {
+            } else if (verb === 'note' || verb === 'color') {
                 if (propValue === '') {
-                    delete subnetTree[mapKey]['_note']
+                    delete subnetTree[mapKey]['_' + verb]
                 } else {
-                    subnetTree[mapKey]['_note'] = propValue
-                }
-            } else if (verb === 'color') {
-                if (propValue === '') {
-                    delete subnetTree[mapKey]['_color']
-                } else {
-                    subnetTree[mapKey]['_color'] = propValue
+                    subnetTree[mapKey]['_' + verb] = propValue
                 }
             } else {
                 // How did you get here?
@@ -2192,14 +2148,28 @@ function getNextAlignedSubnet(currentAddr, netSize, alignToSize) {
     return int2ip(aligned);
 }
 
-function calculateReservedSpace(baseNetwork, baseNetSize, reserveSize) {
-    // Calculate the starting point after reserving space at the end
-    const baseAddr = ip2int(baseNetwork);
-    const totalAddresses = Math.pow(2, 32 - baseNetSize);
-    const reserveAddresses = Math.pow(2, 32 - reserveSize);
-
-    // Return the last address before reserved space
-    return baseAddr + totalAddresses - reserveAddresses;
+function spareBlocks(gapStart, gapEnd) {
+    // Fill [gapStart, gapEnd) with spare subnets, each the largest aligned block that fits
+    // (modelled and proved in formal/subnet.dfy: SpareBlocks / SpareBlocksSpec)
+    const spares = [];
+    while (gapStart < gapEnd) {
+        let bestSize = 32;
+        for (let testSize = 1; testSize <= 32; testSize++) {
+            const blockSize = Math.pow(2, 32 - testSize);
+            if (gapStart % blockSize === 0 && gapStart + blockSize <= gapEnd) {
+                bestSize = testSize;
+                break;
+            }
+        }
+        spares.push({
+            name: '(spare)',
+            network: int2ip(gapStart),
+            size: bestSize,
+            cidr: `${int2ip(gapStart)}/${bestSize}`
+        });
+        gapStart += Math.pow(2, 32 - bestSize);
+    }
+    return spares;
 }
 
 
@@ -2321,24 +2291,14 @@ $('#btn_auto_allocate').on('click', function() {
         // alignToSize is already parsed and validated above
         const alignmentSize = alignToSize;
 
+        // Alignment for a request: natural unless an alignment size applies (to all
+        // subnets, or with alignLargeOnly only to those at least as large as it)
+        const effectiveAlignFor = (size) =>
+            alignmentSize && (!alignLargeOnly || size <= alignmentSize) ? alignmentSize : size;
+
         for (let requestIndex = 0; requestIndex < subnetRequests.length; requestIndex++) {
             const request = subnetRequests[requestIndex];
-            // Determine alignment size based on settings
-            let effectiveAlignSize = request.size; // Default to natural alignment
-
-            if (alignmentSize) {
-                if (alignLargeOnly) {
-                    // Only apply alignment to subnets that are >= alignment size (smaller CIDR number)
-                    if (request.size <= alignmentSize) {
-                        // Subnet is large enough, apply alignment
-                        effectiveAlignSize = alignmentSize;
-                    }
-                    // Otherwise use natural alignment (effectiveAlignSize stays as request.size)
-                } else {
-                    // Apply alignment to all subnets
-                    effectiveAlignSize = alignmentSize;
-                }
-            }
+            const effectiveAlignSize = effectiveAlignFor(request.size);
 
             // For the first subnet or after handling padding/alignment, ensure we're properly aligned
             // This handles the case where the current position isn't aligned for this subnet
@@ -2347,35 +2307,7 @@ $('#btn_auto_allocate').on('click', function() {
                 const alignedAddrInt = ip2int(alignedAddr);
 
                 // If there's a gap due to alignment, fill it with spare subnets
-                if (alignedAddrInt > currentAddrInt) {
-                    // Fill the gap with properly-sized spare subnets
-                    let gapStart = currentAddrInt;
-
-                    while (gapStart < alignedAddrInt) {
-                        // Find the largest power-of-2 aligned subnet that fits in the remaining gap
-                        let maxSize = 32;
-
-                        // Check alignment - the subnet must be aligned to its size
-                        for (let testSize = 1; testSize <= 32; testSize++) {
-                            const blockSize = Math.pow(2, 32 - testSize);
-                            // Check if this size would fit and is properly aligned
-                            if (gapStart % blockSize === 0 && gapStart + blockSize <= alignedAddrInt) {
-                                maxSize = testSize;
-                                break;
-                            }
-                        }
-
-                        const blockSize = Math.pow(2, 32 - maxSize);
-                        allocations.push({
-                            name: '(spare)',
-                            network: int2ip(gapStart),
-                            size: maxSize,
-                            cidr: `${int2ip(gapStart)}/${maxSize}`
-                        });
-
-                        gapStart += blockSize;
-                    }
-                }
+                allocations.push(...spareBlocks(currentAddrInt, alignedAddrInt));
 
                 currentAddrInt = alignedAddrInt;
             }
@@ -2400,19 +2332,7 @@ $('#btn_auto_allocate').on('click', function() {
 
             // Handle padding and alignment for the next subnet (except after the last subnet)
             if (requestIndex < subnetRequests.length - 1) {
-                const nextRequest = subnetRequests[requestIndex + 1];
-                let nextEffectiveAlignSize = nextRequest.size; // Default alignment
-
-                // Determine alignment for the next subnet
-                if (alignmentSize) {
-                    if (alignLargeOnly) {
-                        if (nextRequest.size <= alignmentSize) {
-                            nextEffectiveAlignSize = alignmentSize;
-                        }
-                    } else {
-                        nextEffectiveAlignSize = alignmentSize;
-                    }
-                }
+                const nextEffectiveAlignSize = effectiveAlignFor(subnetRequests[requestIndex + 1].size);
 
                 // Calculate where we need to be for the next subnet
                 let targetAddr = currentAddrInt;
@@ -2431,32 +2351,7 @@ $('#btn_auto_allocate').on('click', function() {
 
                 // Create spare block(s) to fill the gap from current position to target
                 if (targetAddr > currentAddrInt) {
-                    let gapStart = currentAddrInt;
-
-                    while (gapStart < targetAddr) {
-                        // Find the largest properly-aligned subnet that fits
-                        let bestSize = 32;
-
-                        for (let testSize = 1; testSize <= 32; testSize++) {
-                            const blockSize = Math.pow(2, 32 - testSize);
-                            // Check if aligned and fits
-                            if (gapStart % blockSize === 0 && gapStart + blockSize <= targetAddr) {
-                                bestSize = testSize;
-                                break;
-                            }
-                        }
-
-                        const blockSize = Math.pow(2, 32 - bestSize);
-                        allocations.push({
-                            name: '(spare)',
-                            network: int2ip(gapStart),
-                            size: bestSize,
-                            cidr: `${int2ip(gapStart)}/${bestSize}`
-                        });
-
-                        gapStart += blockSize;
-                    }
-
+                    allocations.push(...spareBlocks(currentAddrInt, targetAddr));
                     currentAddrInt = targetAddr;
                 }
             }

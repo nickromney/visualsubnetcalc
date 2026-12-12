@@ -10,5 +10,7 @@ pre-commit:
 
 pre-push:
   commands:
+    verify-proofs:
+      run: scripts/verify-proofs.sh --if-available
     local-ci:
       run: scripts/hooks/run-local-ci.sh --execute
