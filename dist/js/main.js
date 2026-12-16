@@ -16,6 +16,11 @@ function escapeHtml(text) {
     return text.replace(/[&<>"']/g, char => map[char]);
 }
 
+// Colors arrive from share links and imports, so only accept the hex form that rgba2hex() writes
+function safeColor(color) {
+    return /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(color) ? color : '';
+}
+
 // Helper function to generate HTML table from table data array
 function generateHtmlTable(tableData) {
     let htmlTable = '<table><thead><tr>';
@@ -279,7 +284,7 @@ $('#color_palette #reset_colors').on('click', function() {
     removeColors(subnetMap);
 
     // Re-render the table to show the changes
-    renderTable();
+    renderTable(operatingMode);
 
     // Update browser history
     updateBrowserHistory();
@@ -407,12 +412,7 @@ $('#copyTable').on('click', function() {
         }
 
         // Get address type for parent network
-        let parentType = 'Public';
-        if (isRFC1918(networkInput)) {
-            parentType = 'RFC1918';
-        } else if (isRFC6598(networkInput)) {
-            parentType = 'RFC6598';
-        }
+        let parentType = addressTypeLabel(networkInput);
 
         // Always include all columns
         let parentRow = [
@@ -450,12 +450,7 @@ $('#copyTable').on('click', function() {
         let typeText = row.find('.row_type').text().trim();
         if (!typeText) {
             // Calculate if not visible
-            typeText = 'Public';
-            if (isRFC1918(ip)) {
-                typeText = 'RFC1918';
-            } else if (isRFC6598(ip)) {
-                typeText = 'RFC6598';
-            }
+            typeText = addressTypeLabel(ip);
         }
         rowData.push(typeText); // Type
 
@@ -620,12 +615,7 @@ $('#copySourceAndMirror').on('click', function() {
     }
 
     // Get address type for source parent network
-    let sourceParentType = 'Public';
-    if (isRFC1918(sourceData.network)) {
-        sourceParentType = 'RFC1918';
-    } else if (isRFC6598(sourceData.network)) {
-        sourceParentType = 'RFC6598';
-    }
+    let sourceParentType = addressTypeLabel(sourceData.network);
 
     // Add source parent row with actual label
     let sourceParentRow = [
@@ -679,12 +669,7 @@ $('#copySourceAndMirror').on('click', function() {
     }
 
     // Get address type for mirror parent network
-    let mirrorParentType = 'Public';
-    if (isRFC1918(mirrorData.network)) {
-        mirrorParentType = 'RFC1918';
-    } else if (isRFC6598(mirrorData.network)) {
-        mirrorParentType = 'RFC6598';
-    }
+    let mirrorParentType = addressTypeLabel(mirrorData.network);
 
     // Add mirror parent row with actual label
     let mirrorParentRow = [
@@ -982,12 +967,7 @@ function generateMirrorData(sourceData, mirrorBase, mirrorLabel) {
         }
 
         // Determine type
-        let type = 'Public';
-        if (isRFC1918(mirrorIp)) {
-            type = 'RFC1918';
-        } else if (isRFC6598(mirrorIp)) {
-            type = 'RFC6598';
-        }
+        let type = addressTypeLabel(mirrorIp);
 
         mirrorData.rows.push({
             subnet: mirrorIp + '/' + cidr,
@@ -1260,17 +1240,11 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
 
     // Determine address type for Type column
     let addressType = getAddressType(network);
-    let addressTypeDisplay = 'Public';
-    let rowClass = '';
-    if (addressType === 'rfc1918') {
-        addressTypeDisplay = 'RFC1918';
-        rowClass = ' class="rfc1918-row"';
-    } else if (addressType === 'rfc6598') {
-        addressTypeDisplay = 'RFC6598';
-        rowClass = ' class="rfc6598-row"';
-    }
+    let addressTypeDisplay = addressTypeLabel(network);
+    let rowClass = addressType === 'public' ? '' : ' class="' + addressType + '-row"';
 
     let styleTag = ''
+    color = safeColor(color)
     if (color !== '') {
         styleTag = ' style="background-color: ' + color + '"'
     }
@@ -1283,6 +1257,8 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
         rangeCol = int2ip(addressFirst);
         usableCol = int2ip(usableFirst);
     }
+    // network and note can come from a share link or import, so they are escaped before reaching the HTML
+    network = escapeHtml(network)
     let rowId = 'row_' + network.replace('.', '-') + '_' + netSize
     let rowCIDR = network + '/' + netSize
     let subnetMask = cidr2mask(netSize)
@@ -1297,7 +1273,7 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
         '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' rangeHeader" class="row_range">' + rangeCol + '</td>\n' +
         '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' useableHeader" class="row_usable">' + usableCol + '</td>\n' +
         '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' hostsHeader" class="row_hosts">' + hostCount + '</td>\n' +
-        '                <td class="note" style="width:' + notesWidth + '"><label><input aria-labelledby="' + rowId + ' noteHeader" type="text" class="form-control shadow-none p-0" data-subnet="' + rowCIDR + '" value="' + note + '"></label></td>\n' +
+        '                <td class="note" style="width:' + notesWidth + '"><label><input aria-labelledby="' + rowId + ' noteHeader" type="text" class="form-control shadow-none p-0" data-subnet="' + rowCIDR + '" value="' + escapeHtml(String(note)) + '"></label></td>\n' +
         '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' splitHeader" rowspan="1" colspan="' + colspan + '" class="split rotate" data-mutate-verb="split"><span>/' + netSize + '</span></td>\n'
     if (netSize > maxNetSize) {
         // This is wrong. Need to figure out a way to get the number of children so you can set rowspan and the number
@@ -1307,8 +1283,8 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
         // via rowspan extend downward.
         let matchingNetworkList = get_matching_network_list(network, subnetMap).slice(1)
         for (const i in matchingNetworkList) {
-            let matchingNetwork = matchingNetworkList[i]
-            let networkChildrenCount = count_network_children(matchingNetwork, subnetMap, [])
+            let networkChildrenCount = count_network_children(matchingNetworkList[i], subnetMap, [])
+            let matchingNetwork = escapeHtml(matchingNetworkList[i])
             newRow += '                <td aria-label="' + matchingNetwork + ' Join" rowspan="' + networkChildrenCount + '" colspan="1" class="join rotate" data-subnet="' + matchingNetwork + '" data-mutate-verb="join"><span>/' + matchingNetwork.split('/')[1] + '</span></td>\n'
         }
     }
@@ -1356,11 +1332,26 @@ function isRFC6598(ip) {
     return ipInt >= 0x64400000 && ipInt <= 0x647FFFFF;
 }
 
-// Get the address type for display
+// Check if an IP address is in RFC2544 benchmarking address space
+function isRFC2544(ip) {
+    const ipInt = typeof ip === 'string' ? ip2int(ip) : ip;
+
+    // 198.18.0.0/15 (198.18.0.0 - 198.19.255.255)
+    return ipInt >= 0xC6120000 && ipInt <= 0xC613FFFF;
+}
+
+// Get the address type, used for the row's CSS class
 function getAddressType(ip) {
     if (isRFC1918(ip)) return 'rfc1918';
     if (isRFC6598(ip)) return 'rfc6598';
+    if (isRFC2544(ip)) return 'rfc2544';
     return 'public';
+}
+
+// Get the address type as shown in the Type column and in copied tables
+function addressTypeLabel(ip) {
+    const type = getAddressType(ip);
+    return type === 'public' ? 'Public' : type.toUpperCase();
 }
 
 
@@ -2257,7 +2248,7 @@ $('#btn_auto_allocate').on('click', function() {
     if (subnetRequests.errors) {
         let errorHtml = '<div class="alert alert-danger"><strong>Subnet Requirements Errors:</strong><ul class="mb-0">';
         for (const error of subnetRequests.errors) {
-            errorHtml += `<li>${error}</li>`;
+            errorHtml += `<li>${escapeHtml(error)}</li>`;
         }
         errorHtml += '</ul></div>';
         $('#allocation_results').html(errorHtml);
@@ -2365,7 +2356,7 @@ $('#btn_auto_allocate').on('click', function() {
         if (allocations.length > 0) {
             resultsHtml += '<div class="alert alert-success"><h6>Allocated Subnets:</h6><ul class="mb-0">';
             for (const alloc of allocations) {
-                resultsHtml += `<li><strong>${alloc.name}:</strong> ${alloc.cidr}</li>`;
+                resultsHtml += `<li><strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}</li>`;
             }
             resultsHtml += '</ul></div>';
 
@@ -2458,7 +2449,7 @@ $('#btn_auto_allocate').on('click', function() {
         if (allocationErrors.length > 0) {
             resultsHtml += '<div class="alert alert-danger"><h6>Errors:</h6><ul class="mb-0">';
             for (const error of allocationErrors) {
-                resultsHtml += `<li>${error}</li>`;
+                resultsHtml += `<li>${escapeHtml(error)}</li>`;
             }
             resultsHtml += '</ul></div>';
         }
@@ -2566,14 +2557,14 @@ $('#btn_validate_alignment').on('click', function() {
         if (issues.length > 0) {
             resultsHtml += '<div class="alert alert-danger"><h6>Issues Found:</h6><ul class="mb-0">';
             for (const issue of issues) {
-                resultsHtml += `<li>${issue}</li>`;
+                resultsHtml += `<li>${escapeHtml(issue)}</li>`;
             }
             resultsHtml += '</ul></div>';
         }
         if (warnings.length > 0) {
             resultsHtml += '<div class="alert alert-warning"><h6>Gaps Detected:</h6><ul class="mb-0">';
             for (const warning of warnings) {
-                resultsHtml += `<li>${warning}</li>`;
+                resultsHtml += `<li>${escapeHtml(warning)}</li>`;
             }
             resultsHtml += '</ul></div>';
         }

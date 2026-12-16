@@ -119,6 +119,28 @@ test.describe("RFC Address Detection", () => {
     await expect(row).not.toHaveClass(/rfc6598-row/);
   });
 
+  test("should identify RFC2544 benchmarking addresses in Type column", async ({
+    page,
+  }) => {
+    await page.fill("#network", "198.18.0.0");
+    await page.fill("#netsize", "15");
+    await page.click("#btn_go");
+    await ensureAdditionalColumnsVisible(page);
+
+    const row = page.locator("#calcbody tr").first();
+    await expect(row.locator(".row_type")).toHaveText("RFC2544");
+    await expect(row).toHaveClass(/rfc2544-row/);
+
+    // Both edges of 198.18.0.0/15, and the addresses either side of it
+    const labels = await page.evaluate(() =>
+      ["198.17.255.255", "198.18.0.0", "198.19.255.255", "198.20.0.0"].map(
+        // @ts-ignore global from main.js
+        (ip) => addressTypeLabel(ip),
+      ),
+    );
+    expect(labels).toEqual(["Public", "RFC2544", "RFC2544", "Public"]);
+  });
+
   test("should show Type column with additional columns", async ({ page }) => {
     // Set up a network
     await page.fill("#network", "10.0.0.0");

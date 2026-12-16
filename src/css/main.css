@@ -57,6 +57,11 @@
     text-decoration: underline;
 }
 
+.rfc2544-row .row_address,
+.rfc2544-row .row_type {
+    font-style: italic;
+}
+
 #bottom_nav {
     height:2rem;
 }
