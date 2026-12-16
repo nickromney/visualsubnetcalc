@@ -221,6 +221,7 @@ $('#calcbody').on('click', '.row_address, .row_ip, .row_cidr, .row_mask, .row_ra
         // We could re-render here, but there is really no point, keep performant and just change the background color now
         //renderTable();
         $(this).closest('tr').css('background-color', inflightColor)
+        forgetRow(this.closest('tr'))
         updateBrowserHistory();
     }
 })
@@ -345,6 +346,7 @@ $('#toggleColumns').on('click', function() {
 let splitJoinVisible = true;
 $('#toggleSplitJoin').on('click', function() {
     splitJoinVisible = !splitJoinVisible;
+    document.querySelectorAll('#calcbody tr').forEach(forgetRow);
 
     if (splitJoinVisible) {
         // Show Split/Join columns
@@ -1152,11 +1154,14 @@ function isMatchingSize(subnet1, subnet2) {
 $('#calcbody').on('click', 'td.split,td.join', function(event) {
     // HTML DOM Data elements! Yay! See the `data-*` attributes of the HTML tags
     mutate_subnet_map(this.dataset.mutateVerb, this.dataset.subnet, '')
-    this.dataset.subnet = sortIPCIDRs(this.dataset.subnet)
     renderTable(operatingMode);
 
     // Update browser history after split/join operation
     updateBrowserHistory();
+})
+
+$('#calcbody').on('input', 'td.note input', function() {
+    forgetRow(this.closest('tr'))
 })
 
 $('#calcbody').on('keyup', 'td.note input', function(event) {
@@ -1177,61 +1182,163 @@ $('#calcbody').on('focusout', 'td.note input', function(event) {
 })
 
 
+// Rendering walks the tree once, then changes only the rows that differ from the previous render.
+// Code that edits a row in place (note typing, color clicks) must call forgetRow() on it, so that the
+// next render rebuilds the row from subnetMap.
 function renderTable(operatingMode) {
     // TODO: Validation Code
-    $('#calcbody').empty();
-    let maxDepth = get_dict_max_depth(subnetMap, 0)
-    addRowTree(subnetMap, 0, maxDepth, operatingMode)
+    const tbody = document.getElementById('calcbody');
+    const { rows, maxDepth } = collectRows(subnetMap);
+    const notesWidth = notesWidthFor(maxDepth);
+    focusedSubnetRow = null;
+
+    const previous = new Map();
+    for (const tr of tbody.children) {
+        if (tr.subnetRow) { previous.set(tr.subnetRow.cidr, tr); }
+    }
+
+    let reusable = 0;
+    for (const row of rows) {
+        row.colspan = infoColumnCount + maxDepth - row.depth;
+        row.notesWidth = notesWidth;
+        row.signature = JSON.stringify([row.note, row.color, operatingMode, additionalColumnsVisible, row.joins.map(join => join.cidr)]);
+        const tr = previous.get(row.cidr);
+        if (tr && tr.subnetRow.signature === row.signature) {
+            row.tr = tr;
+            reusable++;
+        }
+    }
+
+    if (reusable * 2 < rows.length) {
+        // Mostly new rows, so one parse of the whole body is cheapest
+        tbody.innerHTML = rows.map(row => rowHtml(row, operatingMode)).join('');
+        rows.forEach((row, i) => rememberRow(tbody.children[i], row));
+    } else {
+        const kept = new Set(rows.map(row => row.tr));
+        for (const tr of [...tbody.children]) {
+            if (!kept.has(tr)) { tr.remove(); }
+        }
+        let cursor = tbody.firstElementChild;
+        for (const row of rows) {
+            if (row.tr) {
+                patchRow(row.tr, row);
+            } else {
+                const holder = document.createElement('tbody');
+                holder.innerHTML = rowHtml(row, operatingMode);
+                row.tr = holder.firstElementChild;
+                rememberRow(row.tr, row);
+            }
+            if (row.tr === cursor) {
+                cursor = cursor.nextElementSibling;
+            } else {
+                tbody.insertBefore(row.tr, cursor);
+            }
+        }
+    }
     updatePrintAttributes();
+}
+
+function rememberRow(tr, row) {
+    tr.subnetRow = {
+        cidr: row.cidr,
+        signature: row.signature,
+        colspan: row.colspan,
+        notesWidth: row.notesWidth,
+        joinSpans: row.joins.map(join => join.leafCount),
+    };
+}
+
+function forgetRow(tr) {
+    tr.subnetRow = null;
+}
+
+// A kept row can still need new spans, because they depend on the rest of the tree
+function patchRow(tr, row) {
+    const known = tr.subnetRow;
+    if (known.colspan !== row.colspan) {
+        tr.querySelector('td.split').colSpan = row.colspan;
+        known.colspan = row.colspan;
+    }
+    if (known.notesWidth !== row.notesWidth) {
+        tr.querySelector('td.note').style.width = row.notesWidth;
+        known.notesWidth = row.notesWidth;
+    }
+    if (row.joins.some((join, i) => join.leafCount !== known.joinSpans[i])) {
+        const cells = tr.querySelectorAll('td.join');
+        row.joins.forEach((join, i) => { cells[i].rowSpan = join.leafCount; });
+        known.joinSpans = row.joins.map(join => join.leafCount);
+    }
+}
+
+// Lists the unsplit subnets in table order. A row holds a Join cell for every ancestor that starts at
+// the same address, nearest first, because that ancestor's cell begins at this row and spans down.
+function collectRows(subnetTree) {
+    const rows = [];
+    const ancestors = [];
+    let maxDepth = 0;
+    const walk = (tree, depth) => {
+        for (const cidr in tree) {
+            if (cidr.startsWith('_')) { continue; }
+            if (depth + 1 > maxDepth) { maxDepth = depth + 1; }
+            const node = tree[cidr];
+            const [network, size] = cidr.split('/');
+            if (has_network_sub_keys(node)) {
+                const ancestor = { cidr, network, size, leafCount: 0 };
+                const firstRow = rows.length;
+                ancestors.push(ancestor);
+                walk(node, depth + 1);
+                ancestors.pop();
+                ancestor.leafCount = rows.length - firstRow;
+            } else {
+                const netSize = parseInt(size);
+                const joins = [];
+                if (netSize > maxNetSize) {
+                    for (let i = ancestors.length - 1; i >= 0 && ancestors[i].network === network; i--) {
+                        joins.push(ancestors[i]);
+                    }
+                }
+                rows.push({ cidr, network, netSize, depth, joins, note: node['_note'] || '', color: safeColor(node['_color'] || '') });
+            }
+        }
+    };
+    walk(subnetTree, 0);
+    return { rows, maxDepth };
+}
+
+function notesWidthFor(maxDepth) {
+    if (maxDepth > 20) { return '10%'; }
+    if (maxDepth > 15) { return '15%'; }
+    if (maxDepth > 10) { return '20%'; }
+    if (maxDepth > 5) { return '25%'; }
+    return '30%';
 }
 
 function updatePrintAttributes() {
     // Set the network title for printing
-    const network = $('#network').val();
-    const netsize = $('#netsize').val();
+    const network = document.getElementById('network').value;
+    const netsize = document.getElementById('netsize').value;
+    const setBodyAttribute = (name, value) => {
+        if (document.body.getAttribute(name) !== value) { document.body.setAttribute(name, value); }
+    };
     if (network && netsize) {
-        const printTitle = `${network}/${netsize}`;
-        $('body').attr('data-print-title', printTitle);
+        setBodyAttribute('data-print-title', `${network}/${netsize}`);
     }
 
     // Set the current URL for printing
-    $('body').attr('data-print-url', window.location.href);
+    setBodyAttribute('data-print-url', window.location.href);
 
     // Add print footer element after the table if it doesn't exist
-    if (!$('.print-footer').length) {
-        const safeUrl = escapeHtml(window.location.href);
-        const footerHtml = `<div class="print-footer">URL: ${safeUrl}</div>`;
-        $('#calc').after(footerHtml);
-    } else {
-        // Update the footer content if it already exists
-        const safeUrl = escapeHtml(window.location.href);
-        $('.print-footer').html(`URL: ${safeUrl}`);
+    let footer = document.querySelector('.print-footer');
+    if (!footer) {
+        footer = document.createElement('div');
+        footer.className = 'print-footer';
+        document.getElementById('calc').after(footer);
     }
+    const footerText = `URL: ${window.location.href}`;
+    if (footer.textContent !== footerText) { footer.textContent = footerText; }
 }
 
-function addRowTree(subnetTree, depth, maxDepth, operatingMode) {
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) { continue; }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            addRowTree(subnetTree[mapKey], depth + 1, maxDepth,operatingMode)
-        } else {
-            let subnet_split = mapKey.split('/')
-            let notesWidth = '30%';
-            if ((maxDepth > 5) && (maxDepth <= 10)) {
-                notesWidth = '25%';
-            } else if ((maxDepth > 10) && (maxDepth <= 15)) {
-                notesWidth = '20%';
-            } else if ((maxDepth > 15) && (maxDepth <= 20)) {
-                notesWidth = '15%';
-            } else if (maxDepth > 20) {
-                notesWidth = '10%';
-            }
-            addRow(subnet_split[0], parseInt(subnet_split[1]), (infoColumnCount + maxDepth - depth), (subnetTree[mapKey]['_note'] || ''), notesWidth, (subnetTree[mapKey]['_color'] || ''),operatingMode)
-        }
-    }
-}
-
-function addRow(network, netSize, colspan, note, notesWidth, color, operatingMode) {
+function rowHtml({ network, netSize, colspan, note, notesWidth, color, joins }, operatingMode) {
     let addressFirst = ip2int(network)
     let addressLast = subnet_last_address(addressFirst, netSize)
     let usableFirst = subnet_usable_first(addressFirst, netSize, operatingMode)
@@ -1244,7 +1351,6 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
     let rowClass = addressType === 'public' ? '' : ' class="' + addressType + '-row"';
 
     let styleTag = ''
-    color = safeColor(color)
     if (color !== '') {
         styleTag = ' style="background-color: ' + color + '"'
     }
@@ -1264,33 +1370,22 @@ function addRow(network, netSize, colspan, note, notesWidth, color, operatingMod
     let subnetMask = cidr2mask(netSize)
     let additionalDisplay = additionalColumnsVisible ? '' : ' style="display: none;"'
     let newRow =
-        '            <tr id="' + rowId + '"' + styleTag + rowClass + '  aria-label="' + rowCIDR + '">\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' subnetHeader" class="row_address"><a href="https://cidr.xyz/#' + encodeURIComponent(rowCIDR) + '" target="_blank" class="text-decoration-underline" data-bs-toggle="tooltip" data-bs-placement="top" title="Look up on cidr.xyz">' + rowCIDR + '</a></td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' ipHeader" class="row_ip additional-column"' + additionalDisplay + '>' + network + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' cidrHeader" class="row_cidr additional-column"' + additionalDisplay + '>/' + netSize + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' maskHeader" class="row_mask additional-column"' + additionalDisplay + '>' + subnetMask + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' typeHeader" class="row_type additional-column"' + additionalDisplay + '>' + addressTypeDisplay + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' rangeHeader" class="row_range">' + rangeCol + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' useableHeader" class="row_usable">' + usableCol + '</td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' hostsHeader" class="row_hosts">' + hostCount + '</td>\n' +
-        '                <td class="note" style="width:' + notesWidth + '"><label><input aria-labelledby="' + rowId + ' noteHeader" type="text" class="form-control shadow-none p-0" data-subnet="' + rowCIDR + '" value="' + escapeHtml(String(note)) + '"></label></td>\n' +
-        '                <td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' splitHeader" rowspan="1" colspan="' + colspan + '" class="split rotate" data-mutate-verb="split"><span>/' + netSize + '</span></td>\n'
-    if (netSize > maxNetSize) {
-        // This is wrong. Need to figure out a way to get the number of children so you can set rowspan and the number
-        // of ancestors so you can set colspan.
-        // DONE: If the subnet address (without the mask) matches a larger subnet address
-        // in the heirarchy that is a signal to add more join buttons to that row, since they start at the top row and
-        // via rowspan extend downward.
-        let matchingNetworkList = get_matching_network_list(network, subnetMap).slice(1)
-        for (const i in matchingNetworkList) {
-            let networkChildrenCount = count_network_children(matchingNetworkList[i], subnetMap, [])
-            let matchingNetwork = escapeHtml(matchingNetworkList[i])
-            newRow += '                <td aria-label="' + matchingNetwork + ' Join" rowspan="' + networkChildrenCount + '" colspan="1" class="join rotate" data-subnet="' + matchingNetwork + '" data-mutate-verb="join"><span>/' + matchingNetwork.split('/')[1] + '</span></td>\n'
-        }
+        '<tr id="' + rowId + '"' + styleTag + rowClass + '  aria-label="' + rowCIDR + '">' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' subnetHeader" class="row_address"><a href="https://cidr.xyz/#' + encodeURIComponent(rowCIDR) + '" target="_blank" class="text-decoration-underline" data-bs-toggle="tooltip" data-bs-placement="top" title="Look up on cidr.xyz">' + rowCIDR + '</a></td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' ipHeader" class="row_ip additional-column"' + additionalDisplay + '>' + network + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' cidrHeader" class="row_cidr additional-column"' + additionalDisplay + '>/' + netSize + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' maskHeader" class="row_mask additional-column"' + additionalDisplay + '>' + subnetMask + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' typeHeader" class="row_type additional-column"' + additionalDisplay + '>' + addressTypeDisplay + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' rangeHeader" class="row_range">' + rangeCol + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' useableHeader" class="row_usable">' + usableCol + '</td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' hostsHeader" class="row_hosts">' + hostCount + '</td>' +
+        '<td class="note" style="width:' + notesWidth + '"><label><input aria-labelledby="' + rowId + ' noteHeader" type="text" class="form-control shadow-none p-0" data-subnet="' + rowCIDR + '" value="' + escapeHtml(String(note)) + '"></label></td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' splitHeader" rowspan="1" colspan="' + colspan + '" class="split rotate" data-mutate-verb="split"><span>/' + netSize + '</span></td>'
+    for (const join of joins) {
+        const joinCIDR = escapeHtml(join.cidr)
+        newRow += '<td aria-label="' + joinCIDR + ' Join" rowspan="' + join.leafCount + '" colspan="1" class="join rotate" data-subnet="' + joinCIDR + '" data-mutate-verb="join"><span>/' + escapeHtml(join.size) + '</span></td>'
     }
-    newRow += '            </tr>';
-
-    $('#calcbody').append(newRow)
+    return newRow + '</tr>';
 }
 
 
@@ -1480,28 +1575,6 @@ function subnet_usable_last(network, netSize) {
     }
 }
 
-function get_dict_max_depth(dict, curDepth) {
-    let maxDepth = curDepth
-    for (let mapKey in dict) {
-        if (mapKey.startsWith('_')) { continue; }
-        let newDepth = get_dict_max_depth(dict[mapKey], curDepth + 1)
-        if (newDepth > maxDepth) { maxDepth = newDepth }
-    }
-    return maxDepth
-}
-
-
-function get_join_children(subnetTree, childCount) {
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) { continue; }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            childCount += get_join_children(subnetTree[mapKey])
-        } else {
-            return childCount
-        }
-    }
-}
-
 function has_network_sub_keys(dict) {
     let allKeys = Object.keys(dict)
     // Maybe an efficient way to do this with a Lambda?
@@ -1513,23 +1586,6 @@ function has_network_sub_keys(dict) {
     return false
 }
 
-function count_network_children(network, subnetTree, ancestryList) {
-    // TODO: This might be able to be optimized. Ultimately it needs to count the number of keys underneath
-    // the current key are unsplit networks (IE rows in the table, IE keys with a value of {}).
-    let childCount = 0
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) { continue; }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            childCount += count_network_children(network, subnetTree[mapKey], ancestryList.concat([mapKey]))
-        } else {
-            if (ancestryList.includes(network)) {
-                childCount += 1
-            }
-        }
-    }
-    return childCount
-}
-
 function get_network_children(network, subnetTree) {
     // TODO: This might be able to be optimized. Ultimately it needs to count the number of keys underneath
     // the current key are unsplit networks (IE rows in the table, IE keys with a value of {}).
@@ -1539,20 +1595,6 @@ function get_network_children(network, subnetTree) {
         if (has_network_sub_keys(subnetTree[mapKey])) {
             subnetList.push.apply(subnetList, get_network_children(network, subnetTree[mapKey]))
         } else {
-            subnetList.push(mapKey)
-        }
-    }
-    return subnetList
-}
-
-function get_matching_network_list(network, subnetTree) {
-    let subnetList = []
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) { continue; }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            subnetList.push.apply(subnetList, get_matching_network_list(network, subnetTree[mapKey]))
-        }
-        if (mapKey.split('/')[0] === network) {
             subnetList.push(mapKey)
         }
     }
@@ -1600,69 +1642,84 @@ function split_network(networkInput, netSize) {
     return subnets;
 }
 
-function mutate_subnet_map(verb, network, subnetTree, propValue = '') {
-    if (subnetTree === '') { subnetTree = subnetMap }
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) { continue; }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            mutate_subnet_map(verb, network, subnetTree[mapKey], propValue)
-        }
-        if (mapKey === network) {
-            let netSplit = mapKey.split('/')
-            let netSize = parseInt(netSplit[1])
-            if (verb === 'split') {
-                if (netSize < minSubnetSizes[operatingMode]) {
-                    let new_networks = split_network(netSplit[0], netSize)
-                    // Could maybe optimize this for readability with some null coalescing
-                    subnetTree[mapKey][new_networks[0]] = {}
-                    subnetTree[mapKey][new_networks[1]] = {}
-                    // Options:
-                    //   [ Selected ] Copy note to both children and delete parent note
-                    //   [ Possible ] Blank out the new and old subnet notes
-                    for (const prop of ['_note', '_color']) {
-                        if (subnetTree[mapKey].hasOwnProperty(prop)) {
-                            subnetTree[mapKey][new_networks[0]][prop] = subnetTree[mapKey][prop]
-                            subnetTree[mapKey][new_networks[1]][prop] = subnetTree[mapKey][prop]
-                        }
-                        delete subnetTree[mapKey][prop]
-                    }
-                } else {
-                    switch (operatingMode) {
-                        case 'AWS':
-                            var modal_error_message = 'The minimum IPv4 subnet size for AWS is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html#subnet-sizing-ipv4" target="_blank" rel="noopener noreferrer">Amazon Virtual Private Cloud > User Guide > Subnet CIDR Blocks > Subnet Sizing for IPv4</a>'
-                            break;
-                        case 'AZURE':
-                            var modal_error_message = 'The minimum IPv4 subnet size for Azure is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#how-small-and-how-large-can-virtual-networks-and-subnets-be" target="_blank" rel="noopener noreferrer">Azure Virtual Network FAQ > How small and how large can virtual networks and subnets be?</a>'
-                            break;
-                        case 'OCI':
-                            var modal_error_message = 'The minimum IPv4 subnet size for OCI is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet" target="_blank" rel="noopener noreferrer">Infrastructure Services>Networking>Networking Overview>Three IP Addresses in Each Subnet</a>'
-                            break;
-                        default:
-                            var modal_error_message = 'The minimum size for an IPv4 subnet is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing" target="_blank" rel="noopener noreferrer">Wikipedia - Classless Inter-Domain Routing</a>'
-                            break;
-                    }
-                    show_warning_modal('<div>' + modal_error_message + '</div>')
-                }
-            } else if (verb === 'join') {
-                // Options:
-                //   [ Selected ] Keep note if all the notes are the same, blank them out if they differ. Most intuitive
-                //   [ Possible ] Lose note data for all deleted subnets.
-                //   [ Possible ] Keep note from first subnet in the join scope. Reasonable but I think rarely will the note be kept by the user
-                //   [ Possible ] Concatenate all notes. Ugly and won't really be useful for more than two subnets being joined
-                subnetTree[mapKey] = {
-                    '_note': get_consolidated_property(subnetTree[mapKey], '_note'),
-                    '_color': get_consolidated_property(subnetTree[mapKey], '_color')
-                }
-            } else if (verb === 'note' || verb === 'color') {
-                if (propValue === '') {
-                    delete subnetTree[mapKey]['_' + verb]
-                } else {
-                    subnetTree[mapKey]['_' + verb] = propValue
-                }
-            } else {
-                // How did you get here?
+// The object that directly holds `network` as a key, found by following the subnets that contain it
+function find_parent_tree(network, subnetTree) {
+    const [ip, size] = network.split('/')
+    const target = ip2int(ip)
+    while (!Object.hasOwn(subnetTree, network)) {
+        let next = null
+        for (const key in subnetTree) {
+            if (key.startsWith('_')) { continue; }
+            const [keyIp, keySize] = key.split('/')
+            const start = ip2int(keyIp)
+            if (+keySize < +size && target >= start && target <= subnet_last_address(start, +keySize)) {
+                next = subnetTree[key]
+                break
             }
         }
+        if (next === null) { return null }
+        subnetTree = next
+    }
+    return subnetTree
+}
+
+function mutate_subnet_map(verb, network, subnetTree, propValue = '') {
+    if (subnetTree === '') { subnetTree = find_parent_tree(network, subnetMap) }
+    if (subnetTree === null || !Object.hasOwn(subnetTree, network)) { return }
+    const mapKey = network
+    let netSplit = mapKey.split('/')
+    let netSize = parseInt(netSplit[1])
+    if (verb === 'split') {
+        if (netSize < minSubnetSizes[operatingMode]) {
+            let new_networks = split_network(netSplit[0], netSize)
+            // Could maybe optimize this for readability with some null coalescing
+            subnetTree[mapKey][new_networks[0]] = {}
+            subnetTree[mapKey][new_networks[1]] = {}
+            // Options:
+            //   [ Selected ] Copy note to both children and delete parent note
+            //   [ Possible ] Blank out the new and old subnet notes
+            for (const prop of ['_note', '_color']) {
+                if (subnetTree[mapKey].hasOwnProperty(prop)) {
+                    subnetTree[mapKey][new_networks[0]][prop] = subnetTree[mapKey][prop]
+                    subnetTree[mapKey][new_networks[1]][prop] = subnetTree[mapKey][prop]
+                }
+                delete subnetTree[mapKey][prop]
+            }
+        } else {
+            switch (operatingMode) {
+                case 'AWS':
+                    var modal_error_message = 'The minimum IPv4 subnet size for AWS is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html#subnet-sizing-ipv4" target="_blank" rel="noopener noreferrer">Amazon Virtual Private Cloud > User Guide > Subnet CIDR Blocks > Subnet Sizing for IPv4</a>'
+                    break;
+                case 'AZURE':
+                    var modal_error_message = 'The minimum IPv4 subnet size for Azure is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#how-small-and-how-large-can-virtual-networks-and-subnets-be" target="_blank" rel="noopener noreferrer">Azure Virtual Network FAQ > How small and how large can virtual networks and subnets be?</a>'
+                    break;
+                case 'OCI':
+                    var modal_error_message = 'The minimum IPv4 subnet size for OCI is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet" target="_blank" rel="noopener noreferrer">Infrastructure Services>Networking>Networking Overview>Three IP Addresses in Each Subnet</a>'
+                    break;
+                default:
+                    var modal_error_message = 'The minimum size for an IPv4 subnet is /' + minSubnetSizes[operatingMode] + '.<br/><br/>More Information:<br/><a href="https://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing" target="_blank" rel="noopener noreferrer">Wikipedia - Classless Inter-Domain Routing</a>'
+                    break;
+            }
+            show_warning_modal('<div>' + modal_error_message + '</div>')
+        }
+    } else if (verb === 'join') {
+        // Options:
+        //   [ Selected ] Keep note if all the notes are the same, blank them out if they differ. Most intuitive
+        //   [ Possible ] Lose note data for all deleted subnets.
+        //   [ Possible ] Keep note from first subnet in the join scope. Reasonable but I think rarely will the note be kept by the user
+        //   [ Possible ] Concatenate all notes. Ugly and won't really be useful for more than two subnets being joined
+        subnetTree[mapKey] = {
+            '_note': get_consolidated_property(subnetTree[mapKey], '_note'),
+            '_color': get_consolidated_property(subnetTree[mapKey], '_color')
+        }
+    } else if (verb === 'note' || verb === 'color') {
+        if (propValue === '') {
+            delete subnetTree[mapKey]['_' + verb]
+        } else {
+            subnetTree[mapKey]['_' + verb] = propValue
+        }
+    } else {
+        // How did you get here?
     }
 }
 
@@ -1850,7 +1907,7 @@ $( document ).ready(function() {
 function exportConfig(isMinified = true) {
     const baseNetwork = Object.keys(subnetMap)[0]
     let miniSubnetMap = {};
-    subnetMap = sortIPCIDRs(subnetMap)
+    if (!isSortedTree(subnetMap)) { subnetMap = sortIPCIDRs(subnetMap) }
     if (isMinified) {
         minifySubnetMap(miniSubnetMap, subnetMap, baseNetwork)
     }
@@ -2030,6 +2087,19 @@ function importConfig(text) {
     operatingMode = text['operating_mode'] || 'Standard'
     switchMode(operatingMode);
 
+}
+
+// True when sortIPCIDRs() would return an identical tree, which is the usual case after a split or join
+function isSortedTree(tree) {
+    let last = -1
+    let seenMetadata = false
+    for (const key in tree) {
+        if (key.startsWith('_')) { seenMetadata = true; continue }
+        const start = ip2int(key.split('/')[0])
+        if (seenMetadata || start <= last || !isSortedTree(tree[key])) { return false }
+        last = start
+    }
+    return true
 }
 
 function sortIPCIDRs(obj) {
@@ -2265,9 +2335,8 @@ $('#btn_auto_allocate').on('click', function() {
     subnetMap = {};
     $('#btn_go').click();
 
-    // Wait a moment for the reset to complete
-    setTimeout(function() {
-        try {
+    // The click handler above runs synchronously, so the base network is ready
+    try {
             let rootNetwork = get_network(baseNetwork, baseNetSize);
             let rootCidr = `${rootNetwork}/${baseNetSize}`;
 
@@ -2361,89 +2430,33 @@ $('#btn_auto_allocate').on('click', function() {
             resultsHtml += '</ul></div>';
 
             // Now perform the actual splitting in the visual calculator
-            // Simplified approach: just split recursively until we have all needed subnets
+            // For each allocation, split its way down from the base network
 
             function performAllocationSplits() {
-                // Keep splitting until all allocations exist
-                let maxIterations = 50;
-                let allFound = false;
-
-                while (!allFound && maxIterations-- > 0) {
-                    allFound = true;
-
-                    for (const alloc of allocations) {
-                        // Check if this allocation's subnet exists
-                        if (!findSubnetInTree(alloc.cidr, subnetMap)) {
-                            allFound = false;
-
-                            // Find the smallest parent that exists and split it
-                            for (let parentSize = alloc.size - 1; parentSize >= baseNetSize; parentSize--) {
-                                const parentNet = get_network(alloc.network, parentSize);
-                                const parentCidr = `${parentNet}/${parentSize}`;
-
-                                if (findAndSplitIfNeeded(parentCidr, subnetMap)) {
-                                    break; // Split successful, move to next iteration
-                                }
-                            }
+                for (const alloc of allocations) {
+                    for (let size = baseNetSize; size < alloc.size; size++) {
+                        const cidr = `${get_network(alloc.network, size)}/${size}`;
+                        const tree = find_parent_tree(cidr, subnetMap);
+                        if (tree === null) { break; }
+                        if (!has_network_sub_keys(tree[cidr])) {
+                            mutate_subnet_map('split', cidr, '');
+                            // Still unsplit: the cloud mode's minimum size was reached and its warning shown
+                            if (!has_network_sub_keys(tree[cidr])) { return; }
                         }
                     }
-                }
-
-                function findSubnetInTree(cidr, tree) {
-                    for (let key in tree) {
-                        if (key === cidr) return true;
-                        if (typeof tree[key] === 'object' && !key.startsWith('_')) {
-                            if (findSubnetInTree(cidr, tree[key])) return true;
-                        }
-                    }
-                    return false;
-                }
-
-                function findAndSplitIfNeeded(cidr, tree) {
-                    for (let key in tree) {
-                        if (key === cidr && !has_network_sub_keys(tree[key])) {
-                            mutate_subnet_map('split', key, '');
-                            return true;
-                        }
-                        if (typeof tree[key] === 'object' && !key.startsWith('_')) {
-                            if (findAndSplitIfNeeded(cidr, tree[key])) return true;
-                        }
-                    }
-                    return false;
                 }
             }
 
             // Perform all the splits
             performAllocationSplits();
 
-            // Re-render the table
-            renderTable(operatingMode);
-
             // Don't update the textarea - keep the original user requests
             // This prevents spare subnets from being treated as requests on subsequent clicks
+            for (const alloc of allocations) {
+                mutate_subnet_map('note', alloc.cidr, '', alloc.name);
+            }
 
-            // Now add the notes to the correct subnets
-            // We need to do this AFTER rendering to ensure all subnets exist
-            setTimeout(function() {
-                // Clear any existing notes first to avoid duplicates
-                $('input.form-control[data-subnet]').each(function() {
-                    const subnet = $(this).attr('data-subnet');
-                    // Only clear if this subnet is one we're allocating
-                    if (allocations.find(a => a.cidr === subnet)) {
-                        $(this).val('');
-                        mutate_subnet_map('note', subnet, '', '');
-                    }
-                });
-
-                // Now add the correct notes
-                for (const alloc of allocations) {
-                    // Set the note directly in the subnet map
-                    mutate_subnet_map('note', alloc.cidr, '', alloc.name);
-                }
-
-                // Re-render to show the notes
-                renderTable(operatingMode);
-            }, 200);
+            renderTable(operatingMode);
         }
 
         if (allocationErrors.length > 0) {
@@ -2455,11 +2468,10 @@ $('#btn_auto_allocate').on('click', function() {
         }
 
         $('#allocation_results').html(resultsHtml);
-        } catch (error) {
-            console.error('Auto-allocation error:', error);
-            $('#allocation_results').html('<div class="alert alert-danger">An error occurred during allocation: ' + error.message + '</div>');
-        }
-    }, 100);
+    } catch (error) {
+        console.error('Auto-allocation error:', error);
+        $('#allocation_results').html('<div class="alert alert-danger">An error occurred during allocation: ' + error.message + '</div>');
+    }
 });
 
 $('#btn_validate_alignment').on('click', function() {

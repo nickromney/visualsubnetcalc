@@ -97,7 +97,6 @@ Select **Show Additional Columns** to see the Type column. Copy Table always inc
   labeled RFC1918 even though half of it is public.
 - Special ranges other than those above, such as loopback and multicast, are labeled Public.
 - Very large designs make long share URLs, which some chat and email tools cut off. Export JSON instead.
-- Designs with several hundred rows are slow to split and join.
 
 ## Privacy
 
