@@ -113,12 +113,13 @@ repository root.
 ```bash
 git clone https://github.com/nickromney/visualsubnetcalc
 cd visualsubnetcalc
-npm ci
-npm run build
-npm start
+make dev
 ```
 
-Then open <http://localhost:8080>.
+Then open <http://localhost:8080>. `make dev` installs the npm packages, builds the site and rebuilds it when you save a file in
+`src/`. Refresh the browser to see the change. If the port is taken, use `make dev PORT=8081`.
+
+Run `make` to list every command.
 
 To reach the site from another machine, browsers need HTTPS before they allow clipboard access. Use
 [mkcert](https://github.com/FiloSottile/mkcert) to make local certificates:
@@ -136,8 +137,8 @@ Then open <https://localhost:8443>.
 This fork does not publish a container image. Build one from the repository:
 
 ```bash
-docker build -t visualsubnetcalc .
-docker run --rm -p 8080:8080 visualsubnetcalc
+make up
+make down
 ```
 
 The `ckabalan/visualsubnetcalc` image on Docker Hub is the original project, without this fork's features.
@@ -155,10 +156,11 @@ Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js
 
 | Command | What it checks |
 | --- | --- |
-| `npm test` | Playwright tests in Chromium and Firefox. On macOS, Firefox runs in a container, so Docker must be running. |
-| `npx playwright test --project=chromium` | Chromium only, without Docker |
-| `npm run verify-proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |
+| `make test` | Playwright tests in Chromium and Firefox. On macOS, Firefox runs in a container, so Docker must be running. |
+| `make test-chromium` | Chromium only, without Docker |
+| `make proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |
 | `make verify` | The built site in Chromium, Firefox and WebKit |
+| `make ci` | Everything the pre-push hook runs except the proofs |
 
 If Playwright reports a missing browser, run `npx playwright install`.
 
