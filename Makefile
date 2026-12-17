@@ -1,7 +1,6 @@
 .DEFAULT_GOAL := help
 
 PORT ?= 8080
-IMAGE := visualsubnetcalc
 
 ##@ Everyday
 
@@ -32,19 +31,6 @@ node_modules/.package-lock.json: package.json package-lock.json
 .PHONY: clean
 clean: ## Delete test reports and results
 	rm -rf playwright-report test-results blob-report
-
-##@ Docker
-
-.PHONY: up
-up: ## Build the image and run it in the background on http://localhost:8080
-	docker build -t $(IMAGE) .
-	@docker rm -f $(IMAGE) >/dev/null 2>&1 || true
-	docker run -d --rm --name $(IMAGE) -p 127.0.0.1:$(PORT):8080 $(IMAGE)
-	@echo "Running at http://localhost:$(PORT). Stop it with: make down"
-
-.PHONY: down
-down: ## Stop the container started by make up
-	docker stop $(IMAGE)
 
 ##@ Tests
 

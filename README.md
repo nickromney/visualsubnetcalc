@@ -132,17 +132,6 @@ npm run local-secure-start
 
 Then open <https://localhost:8443>.
 
-### Container
-
-This fork does not publish a container image. Build one from the repository:
-
-```bash
-make up
-make down
-```
-
-The `ckabalan/visualsubnetcalc` image on Docker Hub is the original project, without this fork's features.
-
 ## Development
 
 ```text
