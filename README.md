@@ -8,6 +8,7 @@ Plan an IPv4 network by splitting and joining subnets on screen, then copy the t
 
 This is a fork of [ckabalan/visualsubnetcalc](https://github.com/ckabalan/visualsubnetcalc), which was inspired by
 [davidc/subnets](https://github.com/davidc/subnets). It is developed and hosted separately from both.
+It is a personal project without support, so there is no issue tracker. You are welcome to fork it and change it.
 See [what's new](CHANGELOG.md).
 
 ## What it does

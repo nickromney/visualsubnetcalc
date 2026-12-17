@@ -208,6 +208,11 @@ body:has(dialog[open]) {
     }
 }
 
+/* Blue links are hard to read on some row colours, so they take the row's text colour and stay underlined */
+#calcbody tr[style*='background-color'] .row_address a {
+    color: inherit;
+}
+
 #color_palette #reset_colors {
     padding: 0 0.5rem;
     border: 1px solid;

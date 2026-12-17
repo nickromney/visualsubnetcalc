@@ -15,6 +15,7 @@ project's releases up to v1.4.0 are on [its own page](https://github.com/ckabala
 - Mirror suggests only valid, aligned networks of the same address type.
 - The browser's Back button undoes an auto-allocation in one step.
 - Click a row and then a colour swatch to colour it. The picked swatch has a tick, and a line of help says what to do next.
+- Subnet links on coloured rows are easier to read.
 - Hover over a colour swatch or a coloured row to see the colour's name.
 - The page address no longer shows under the table on screen, only in print.
 - Joining keeps a colour or note that only some of the subnets have. If they have different ones, the joined subnet has none.
