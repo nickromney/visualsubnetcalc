@@ -12,9 +12,10 @@ Visual Subnet Calculator is a web-based tool for designing network layouts with 
 
 - **Static Site**: The application is entirely client-side (no backend server)
 - **Main Application**: `dist/js/main.js` - Contains all subnet calculation logic and UI interaction
-- **Styling**: Bootstrap 5 with custom SCSS (`src/scss/custom.scss` compiled to `dist/css/bootstrap.min.css`)
+- **Styling**: `src/css/base.css` (the Bootstrap 5.3.8 rules this page uses, edited by hand) and `src/css/main.css` (the page's own styles and icons). No Sass.
+- **Dialogs, menu, panels, tooltips**: `src/js/ui.js`, plain DOM code driven by `data-bs-*` attributes. No jQuery or Bootstrap JavaScript.
 - **HTML Entry**: `dist/index.html` - Single page application
-- **State Management**: Uses URL parameters for sharing designs (compressed with lz-string)
+- **State Management**: Browser history holds each step. Designs are saved and shared as JSON through Import / Export. There are no share URLs.
 
 ### Operating Modes
 
@@ -32,8 +33,8 @@ The calculator supports multiple cloud provider modes with different subnet rest
 ```bash
 cd src
 nvm use                    # Use Node.js version 20 (if using nvm)
-npm install               # Install dependencies (includes global sass installation)
-npm run build             # Compile SCSS to CSS and copy dependencies to dist/
+npm install               # Install test tools; the page and the local server (scripts/serve.mjs) have no dependencies
+npm run build             # Copy src/ to dist/
 ```
 
 ### Development Server
@@ -66,29 +67,17 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 │   ├── package.json          # Dependencies and scripts
 │   ├── index.html           # Main application HTML source
 │   ├── js/
-│   │   └── main.js         # Core application logic SOURCE
+│   │   ├── main.js         # Core application logic SOURCE
+│   │   └── ui.js           # Dialogs, menu, panels, tooltips
 │   ├── playwright.config.ts  # Test configuration
-│   ├── scss/
-│   │   └── custom.scss      # Custom Bootstrap styling
+│   ├── css/
+│   │   ├── base.css        # Bootstrap rules in use
+│   │   └── main.css        # Page styles and icons
 │   └── tests/               # Playwright test specs
-└── dist/                    # PRODUCTION BUILD - DO NOT EDIT DIRECTLY
-    ├── index.html          # Copied from src/index.html
-    ├── js/
-    │   ├── main.js        # Copied from src/js/main.js
-    │   └── lz-string.min.js # URL compression library
-    └── css/
-        └── bootstrap.min.css # Compiled from src/scss/custom.scss
+└── dist/                    # PRODUCTION BUILD - DO NOT EDIT DIRECTLY (a copy of the site files in src/)
 ```
 
-**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. The `dist/` directory contains production files that are either:
-- Copied from `src/` (index.html, main.js)
-- Compiled from `src/` (bootstrap.min.css from custom.scss)
-- Copied from node_modules (lz-string.min.js)
-
-After making changes in `src/`:
-- For JS/HTML changes: Copy files to dist (`cp src/js/main.js dist/js/main.js`, `cp src/index.html dist/index.html`)
-- For SCSS changes: Run `npm run build` to compile CSS
-- The build process will handle copying necessary files
+**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. `npm run build` replaces `dist/` with a copy of the site files in `src/`. Run it after every change.
 
 ## Key Implementation Details
 
@@ -97,7 +86,6 @@ After making changes in `src/`:
 - Uses `subnetMap` object to track subnet hierarchy
 - Implements split/join operations with visual feedback
 - Handles subnet notes and color coding
-- URL sharing via compressed query parameters (v1 format)
 
 ### Testing Setup
 
@@ -108,14 +96,11 @@ After making changes in `src/`:
 
 ### Build Process
 
-1. SCSS compilation: `scss/custom.scss` → `dist/css/bootstrap.min.css`
-2. Dependency copying: `lz-string.min.js` → `dist/js/`
-3. All static assets served from `dist/` directory
+`npm run build` deletes `dist/` and copies the site files from `src/` into it. Nothing is compiled.
 
 ## Important Notes
 
 - The application runs entirely client-side with no server persistence
-- All state is managed through URL parameters for sharing
 - Clipboard features require HTTPS in development
 - Tests require the local secure server to be running
 
@@ -180,7 +165,7 @@ The table supports toggling additional columns for detailed information:
 - **IP** - First IP address of the subnet
 - **CIDR** - CIDR notation (e.g., /24)
 - **Mask** - Subnet mask in dotted decimal (e.g., 255.255.255.0)
-- **Type** - Address type (RFC1918, RFC6598, Public)
+- **Type** - Address type (RFC1918, RFC6598, RFC2544, Mixed, Public)
 
 Column visibility is toggled via "Show/Hide Additional Columns" button.
 
@@ -201,7 +186,8 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 #### RFC Address Detection
 - Detects RFC1918 private addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
 - Detects RFC6598 shared address space (100.64.0.0/10)
-- Shows Type column with values: RFC1918, RFC6598, or Public
+- Detects RFC2544 benchmarking address space (198.18.0.0/15)
+- Shows Type column with values: RFC1918, RFC6598, RFC2544, Mixed (partly inside one of these ranges), or Public
 
 #### Copy Table Enhancement
 - Copies ALL columns including additional columns

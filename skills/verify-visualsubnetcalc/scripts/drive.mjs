@@ -8,7 +8,7 @@
 //        split once, export the config, open a fresh page, import it, and confirm the same rows appear
 //   control.sh drive history <network> <prefix> <child-cidr> <grandchild-cidr>
 //        split twice, press browser Back, and confirm the rows return to the first split (popstate restore)
-// A plain reload with a clean URL resets the design by design (state lives in history and share links only).
+// A plain reload resets the design, by design (state lives in history and exported JSON only).
 // Each run writes NN-<step>.png, rows.json (visible subnet rows), export.json (Import/Export content), steps.jsonl.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

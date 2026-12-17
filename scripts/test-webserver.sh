@@ -13,7 +13,7 @@ trap 'exit 0' INT TERM
 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$certificate_dir/key.pem" \
   -out "$certificate_dir/cert.pem" -days 1 -subj '/CN=localhost' >/dev/null 2>&1
 cd "$repo_root"
-node node_modules/http-server/bin/http-server dist -c-1 -p 8443 -a 127.0.0.1 \
-  -C "$certificate_dir/cert.pem" -K "$certificate_dir/key.pem" -S &
+node scripts/serve.mjs dist --port 8443 \
+  --cert "$certificate_dir/cert.pem" --key "$certificate_dir/key.pem" &
 server_pid=$!
 wait "$server_pid"

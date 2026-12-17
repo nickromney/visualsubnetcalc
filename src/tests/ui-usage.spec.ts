@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDesign } from './open-design';
 
 test('CIDR Input Typing', async ({ page }) => {
   await page.goto('/');
@@ -43,6 +44,15 @@ test('About Dialog', async ({ page }) => {
   await expect(page.getByLabel('About Visual Subnet Calculator')).toContainText('Design Tenets');
   await expect(page.getByLabel('About Visual Subnet Calculator')).toContainText('Credits');
   await expect(page.getByLabel('About Visual Subnet Calculator').getByText('Close')).toBeVisible();
+});
+
+test('About credits link to the original projects, not to personal sites', async ({ page }) => {
+  await page.goto('/');
+  const about = page.locator('#aboutModal');
+  await expect(about).toContainText('Caesar Kabalan');
+  await expect(about.locator('a[href="https://github.com/ckabalan/visualsubnetcalc"]')).toHaveCount(1);
+  await expect(about.locator('a[href="https://www.davidc.net/sites/default/subnets/subnets.html"]')).toHaveCount(1);
+  await expect(about.locator('a[href*="caesarkabalan.com"], a[href="https://www.davidc.net/"]')).toHaveCount(0);
 });
 
 test('GitHub Link', async ({ page, context }) => {
@@ -106,71 +116,71 @@ test('Table Header AWS then Standard', async ({ page }) => {
 
 test('Color Palette', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByLabel('Change Colors').locator('span')).toContainText('Change Colors »');
-  await page.getByText('Change Colors »').click();
-  await expect(page.getByLabel('Color 1', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 2', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 3', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 4', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 5', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 6', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 7', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 8', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 9', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Color 10', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Stop Changing Colors').locator('span')).toContainText('« Stop Changing Colors');
-  await page.getByText('« Stop Changing Colors').click();
-  await expect(page.getByLabel('Change Colors').locator('span')).toContainText('Change Colors »');
+  await expect(page.getByLabel('Change Colours').locator('span')).toContainText('Change Colours »');
+  await page.getByText('Change Colours »').click();
+  await expect(page.getByLabel('Colour 1', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 2', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 3', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 4', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 5', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 6', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 7', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 8', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 9', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Colour 10', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Stop Changing Colours').locator('span')).toContainText('« Stop Changing Colours');
+  await page.getByText('« Stop Changing Colours').click();
+  await expect(page.getByLabel('Change Colours').locator('span')).toContainText('Change Colours »');
 });
 
 test('Test Default Colors', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0YCWTAVkwNYUC+ia3SMB590HIbEHDEAZikjRaVhJjjQAFnmIArPNEy1IQlpAB2PSP6MVyjYYAcJgJx6dhzCbQDelkDNtG7jCecj6Ipu6avPy6PgoiQA');
-  await page.getByText('Change Colors »').click();
+  await openDesign(page, 'test-default-colors');
+  await page.getByText('Change Colours »').click();
   // Set the top 10 rows to the default colors and check that they are correct
-  await page.getByLabel('Color 1', { exact: true }).click();
+  await page.getByLabel('Colour 1', { exact: true }).click();
   await page.getByLabel('10.0.0.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/20' })).toHaveCSS('background-color', 'rgb(139, 58, 58)');
-  await page.getByLabel('Color 2', { exact: true }).click();
+  await page.getByLabel('Colour 2', { exact: true }).click();
   await page.getByLabel('10.0.16.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.16.0/20' })).toHaveCSS('background-color', 'rgb(139, 90, 43)');
-  await page.getByLabel('Color 3', { exact: true }).click();
+  await page.getByLabel('Colour 3', { exact: true }).click();
   await page.getByLabel('10.0.32.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.32.0/20' })).toHaveCSS('background-color', 'rgb(139, 117, 0)');
-  await page.getByLabel('Color 4', { exact: true }).click();
+  await page.getByLabel('Colour 4', { exact: true }).click();
   await page.getByLabel('10.0.48.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.48.0/20' })).toHaveCSS('background-color', 'rgb(46, 125, 50)');
-  await page.getByLabel('Color 5', { exact: true }).click();
+  await page.getByLabel('Colour 5', { exact: true }).click();
   await page.getByLabel('10.0.64.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.64.0/20' })).toHaveCSS('background-color', 'rgb(0, 96, 100)');
-  await page.getByLabel('Color 6', { exact: true }).click();
+  await page.getByLabel('Colour 6', { exact: true }).click();
   await page.getByLabel('10.0.80.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.80.0/20' })).toHaveCSS('background-color', 'rgb(21, 101, 192)');
-  await page.getByLabel('Color 7', { exact: true }).click();
+  await page.getByLabel('Colour 7', { exact: true }).click();
   await page.getByLabel('10.0.96.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.96.0/20' })).toHaveCSS('background-color', 'rgb(106, 27, 154)');
-  await page.getByLabel('Color 8', { exact: true }).click();
+  await page.getByLabel('Colour 8', { exact: true }).click();
   await page.getByLabel('10.0.112.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.112.0/20' })).toHaveCSS('background-color', 'rgb(136, 14, 79)');
-  await page.getByLabel('Color 9', { exact: true }).click();
+  await page.getByLabel('Colour 9', { exact: true }).click();
   await page.getByLabel('10.0.128.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.128.0/20' })).toHaveCSS('background-color', 'rgb(66, 66, 66)');
-  await page.getByLabel('Color 10', { exact: true }).click();
+  await page.getByLabel('Colour 10', { exact: true }).click();
   await page.getByLabel('10.0.144.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.144.0/20' })).toHaveCSS('background-color', 'rgb(97, 97, 97)');
   // Set rows 11 and 12 to Colors 1 and 2 respectively and check that they are correct
-  await page.getByLabel('Color 1', { exact: true }).click();
+  await page.getByLabel('Colour 1', { exact: true }).click();
   await page.getByLabel('10.0.160.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.160.0/20' })).toHaveCSS('background-color', 'rgb(139, 58, 58)');
-  await page.getByLabel('Color 2', { exact: true }).click();
+  await page.getByLabel('Colour 2', { exact: true }).click();
   await page.getByLabel('10.0.176.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.176.0/20' })).toHaveCSS('background-color', 'rgb(139, 90, 43)');
   // Set rows 11 and 12 to Color 10 (white) to make sure you can change colors later
-  await page.getByLabel('Color 10', { exact: true }).click();
+  await page.getByLabel('Colour 10', { exact: true }).click();
   await page.getByLabel('10.0.160.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.160.0/20' })).toHaveCSS('background-color', 'rgb(97, 97, 97)');
   await page.getByLabel('10.0.176.0/20', { exact: true }).getByLabel('Hosts').click();
   await expect(page.getByRole('row', { name: '10.0.176.0/20' })).toHaveCSS('background-color', 'rgb(97, 97, 97)');
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   // Make sure when you're not in color change mode you cannot change colors
   await page.getByLabel('10.0.0.0/20', { exact: true }).getByLabel('Hosts').click();
   // Should still be the old color instead of white (the last palette color selected)

@@ -59,7 +59,7 @@ C launch           # VERIFY_PORT=8281 C launch if 8280 is taken
 `dist/`, installed dependencies, VCS data, local secret/config files and local
 certificates. It links the existing `node_modules`, runs `npm run build` in
 that owned snapshot, records the SHA-256 of its `dist/js/main.js`, and serves
-that isolated `dist/` with the repo's `http-server` on 127.0.0.1:8280. The
+that isolated `dist/` with `scripts/serve.mjs` on 127.0.0.1:8280. The
 project's existing `dist/` is left untouched. Cleanup removes only state with
 this run's ownership marker and stops only this run's server. That leaves
 `npm start` (8080) and the Playwright web server (8443) free.
@@ -89,8 +89,7 @@ for `VERIFY_BROWSER` (chromium, firefox or webkit; default chromium). No
 installed Google Chrome is needed. Install the engines with
 `npx playwright install chromium firefox webkit`; `doctor` fails naming any
 missing one. For a single drive, `VERIFY_BROWSER=webkit C drive ...`. It
-never presses "Copy Shareable URL" or "Copy table", because those write
-to the system clipboard.
+never presses "Copy Table", because that writes to the system clipboard.
 
 ## Evidence
 
@@ -119,6 +118,6 @@ evidence. The project's `dist/` is never modified.
 ## Gotchas
 
 - A plain reload resets the design. State lives in browser history and in
-  share links (`?c=`), not in the clean URL. That is intended, not a bug.
+  exported JSON, not in the URL. That is intended, not a bug.
 - Mode changes apply to the next Go. Switch the mode first, then set the
   network.

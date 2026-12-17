@@ -1,179 +1,183 @@
-# Visual Subnet Calculator - [visualsubnetcalculator.pages.dev](https://visualsubnetcalculator.pages.dev/)
+# Visual Subnet Calculator
 
-![demo.gif](src%2Fdemo.gif)
+Plan an IPv4 network by splitting and joining subnets on screen, then copy the table or export the design.
 
-This fork is hosted on Cloudflare Pages at https://visualsubnetcalculator.pages.dev/. It is forked from
-[ckabalan/visualsubnetcalc](https://github.com/ckabalan/visualsubnetcalc).
+**Use it now: [visualsubnetcalculator.pages.dev](https://visualsubnetcalculator.pages.dev/)**. There is nothing to install and no account.
 
-Visual Subnet Calculator is a modernized tool based on the original work by [davidc](https://github.com/davidc/subnets).
-It strives to be a tool for quickly designing networks and collaborating on that design with others. It focuses on
-expediting the work of network administrators, not academic subnetting math.
+![A 10.0.0.0/20 network in AWS mode, split into coloured and labelled subnets](docs/images/screenshot.png)
 
-## Key Features
+This is a fork of [ckabalan/visualsubnetcalc](https://github.com/ckabalan/visualsubnetcalc), which was inspired by
+[davidc/subnets](https://github.com/davidc/subnets). It is developed and hosted separately from both.
+It is a personal project without support, so there is no issue tracker. You are welcome to fork it and change it.
+See [what's new](CHANGELOG.md).
 
-- **Visual Subnet Design** - Split and join subnets with a single click
-- **Auto-allocation** - Automatically allocate subnets based on size requirements
-- **Network Analysis** - Validate alignment, detect gaps, and check utilization
-- **Mirror Networks** - Generate mirror networks for blue-green deployments or DR sites
-- **Multi-cloud Support** - AWS, Azure, and OCI subnet modes with proper address reservations
-- **Additional Columns** - Toggle IP, CIDR, Mask, and Type columns for detailed views
-- **Export Options** - Copy tables to Excel/Confluence, share via URL, or print
-- **Color Coding** - Visually organize subnets with colors and notes
+## What it does
 
-### Smart Clipboard Integration
+| Feature | Example |
+| --- | --- |
+| Split and join | Click `/16` in the Split column to get two `/17`s. Click a Join cell to merge them again. |
+| Cloud modes | AWS mode shows 251 usable hosts in a `/24`, not 254, and stops you splitting below `/28`. |
+| Auto-allocation | Enter `web /24` and `database /25`, one per line, and it places them on valid boundaries. |
+| Network analysis | Reports utilization, gaps, overlaps and misaligned subnets. |
+| Mirror | Copies a `10.0.0.0/16` layout to `10.100.0.0/16` for blue-green or disaster recovery sites. |
+| Copy Table | Pastes as cells into Excel and as a table into Confluence or Word. |
+| Import and export | Saves the whole design as JSON text, and opens it again. |
+| Address types | Labels RFC 1918, RFC 6598 and RFC 2544 ranges. |
 
-Visual Subnet Calculator uses modern clipboard APIs to provide seamless integration with different applications. When you copy a table using the "Copy Table" button, the clipboard receives the data in multiple formats simultaneously:
+The original project has split and join, cloud modes, notes, colours, share URLs and JSON import and export. This fork adds
+auto-allocation, network analysis, mirroring, Copy Table, the IP, CIDR, Mask and Type columns, address type labels, a
+light and dark theme, and keyboard navigation. It does not have share URLs.
 
-- **Plain Text Format (TSV)** - Tab-separated values for Excel and similar spreadsheet applications
-- **HTML Table Format** - Properly structured HTML tables for Confluence, Word, and other rich-text applications
+## Quick start
 
-This dual-format approach means you copy once and paste anywhere - each application automatically selects the format it prefers. Excel will use the TSV format to create proper cells and columns, while Confluence will use the HTML format to create a formatted table. This eliminates the need for manual reformatting after pasting.
+1. Enter a network, such as `10.0.0.0` and `16`, and select **Go**. You can also paste `10.0.0.0/16` into the address box.
+2. Click a cell in the Split column to halve that subnet.
+3. Type in the Note column, or click a row, select **Change Colours** and pick a swatch. Hover over a swatch or a coloured row to see the colour's name.
+4. To save the design or send it to someone, open **Tools**, then **Import / Export**, and copy the JSON text.
 
-## Design Tenets
+The cloud modes are also in the **Tools** menu.
 
-The following tenets are the most important values that drive the design of the tool. New features, pull requests, etc
-should align to these tenets, or propose an adjustment to the tenets.
+### Auto-allocation
 
-- **Simplicity is king.** Network admins are busy and Visual Subnet Calculator should always be easy for FIRST TIME USERS to
-  quickly and intuitively use.
-- **Subnetting is design work.** Promote features that enhance visual clarity and easy mental processing of even the most
-  complex architectures.
-- **Users control the data.** We store nothing, but provide convenient ways for users to save and share their designs.
-- **Embrace community contributions.** Consider and respond to all feedback and pull requests in the context of these
-  tenets.
+Open **Auto-Allocation Helper** and list what you need, one subnet per line. For `10.0.0.0/22`, this request:
 
-## Cloud Subnet Notes
-
-### Standard mode:
-
-- Smallest subnet: /32
-- Two reserved addresses per subnet of size <= 30:
-  - Network Address (network + 0)
-  - Broadcast Address (last network address)
-
-### AWS mode ([docs](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html)):
-
-- Smallest subnet: /28
-- Five reserved addresses per subnet:
-  - Network Address (network + 0)
-  - AWS Reserved - VPC Router
-  - AWS Reserved - VPC DNS
-  - AWS Reserved - Future Use
-  - Broadcast Address (last network address)
-
-### Azure mode ([docs](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets)):
-
-- Smallest subnet: /29
-- Five reserved addresses per subnet:
-  - Network Address (network + 0)
-  - Azure Reserved - Default Gateway
-  - Azure Reserved - DNS Mapping
-  - Azure Reserved - DNS Mapping
-  - Broadcast Address (last network address)
-
-### OCI mode ([docs](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet)):
-
-- Smallest subnet: /30
-- Three reserved addresses per subnet:
-  - Network Address (network + 0)
-  - OCI Reserved - Default Gateway Address (network + 1)
-  - Broadcast Address (last network address)
-
-## Building From Source
-
-If you have a more opinionated best-practice way to lay out this repository please open an issue.
-
-Build prerequisites:
-
-- (Optional but recommended) NVM to manage node version
-- node.js (version 20) and associated NPM.
-- sass (Globally installed, following instructions below.)
-
-Compile from source:
-
-```shell
-# Clone the repository
-> git clone https://github.com/nickromney/visualsubnetcalc
-# Change to the repository directory
-> cd visualsubnetcalc
-# Use recommended NVM version
-> nvm use
-# Stay at the repository root, where package.json lives
-# Install Bootstrap
-> npm install
-# Compile Bootstrap (Also install sass command line globally)
-> npm run build
-# Run the local webserver
-> npm start
+```text
+web /24
+database /25
+cache /27
+vpn /26
 ```
 
-The full application should then be available within `./dist/`, open `./dist/index.html` in a browser.
+gives:
 
-## Local validation
+```text
+web: 10.0.0.0/24
+database: 10.0.1.0/25
+cache: 10.0.1.128/27
+(spare): 10.0.1.160/27
+vpn: 10.0.1.192/26
+```
 
-This repository uses lefthook for local validation before changes are pushed.
+The spare block is there because a `/26` must start on a `/26` boundary. You can also sort the requests, leave padding
+between subnets, or align them to a larger boundary.
 
-```shell
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| `Enter` | Split the row you last clicked |
+| `Escape` | Join the row you last clicked, or the last joinable subnet if no row is selected |
+| `c` | Copy the table |
+| `↑` `↓` `Tab` | Move between notes while editing one |
+
+## Subnet rules
+
+### Cloud modes
+
+| Mode | Smallest subnet | Reserved addresses | Reserved for |
+| --- | --- | --- | --- |
+| Standard | `/32` | 2 (none in a `/31` or `/32`) | Network, broadcast |
+| [AWS](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html) | `/28` | 5 | Network, VPC router, DNS, future use, broadcast |
+| [Azure](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets) | `/29` | 5 | Network, default gateway, two for DNS, broadcast |
+| [OCI](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet) | `/30` | 3 | Network, default gateway, broadcast |
+
+### Address types
+
+Select **Show Additional Columns** to see the Type column. Copy Table always includes it.
+
+| Type | Range | Purpose |
+| --- | --- | --- |
+| [RFC1918](https://www.rfc-editor.org/rfc/rfc1918) | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Private networks |
+| [RFC6598](https://www.rfc-editor.org/rfc/rfc6598) | `100.64.0.0/10` | Carrier-grade NAT |
+| [RFC2544](https://www.rfc-editor.org/rfc/rfc2544) | `198.18.0.0/15` | Network device benchmarking |
+| Mixed | Blocks partly inside a range above, such as `10.0.0.0/7` | |
+| Public | Everything else | |
+
+## Limitations
+
+- IPv4 only.
+- Special ranges other than those above, such as loopback and multicast, are labeled Public.
+- Share links from the original project or from earlier versions of this fork do not open. Use Import / Export.
+
+## Privacy
+
+There is no backend. A design stays in your browser until you copy or export it. Only the theme choice is
+saved between visits.
+
+The page loads everything from the site itself, with no CDN or other third party.
+
+## Run it locally
+
+You need npm 11 or later and Node.js 24.22.1 (pinned in [`.node-version`](.node-version)) or another version that
+`package.json` allows. Run every command from the
+repository root.
+
+```bash
+git clone https://github.com/nickromney/visualsubnetcalc
+cd visualsubnetcalc
+make dev
+```
+
+Then open <http://localhost:8080>. `make dev` installs the npm packages, builds the site and rebuilds it when you save a file in
+`src/`. Refresh the browser to see the change. If the port is taken, use `make dev PORT=8081`.
+
+Run `make` to list every command.
+
+To reach the site from another machine, browsers need HTTPS before they allow clipboard access. Use
+[mkcert](https://github.com/FiloSottile/mkcert) to make local certificates:
+
+```bash
+mkcert -install
+npm run setup:certs
+npm run local-secure-start
+```
+
+Then open <https://localhost:8443>.
+
+## Development
+
+```text
+src/ ─► npm run build (copies files) ─► dist/ ─► Cloudflare Pages
+```
+
+The page has no runtime dependencies. The npm packages are only for tests; the local server is `scripts/serve.mjs`, which uses only Node. `src/css/base.css` is a
+cut-down copy of Bootstrap's stylesheet, so a Bootstrap class that the page has not used before needs its rules added there.
+
+Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js/main.js`](src/js/main.js).
+
+| Command | What it checks |
+| --- | --- |
+| `make test` | Playwright tests in Chromium and Firefox |
+| `make test-chromium` | The same tests in Chromium only |
+| `make proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |
+| `make verify` | The built site in Chromium, Firefox and WebKit |
+| `make ci` | Everything the pre-push hook runs except the proofs |
+
+If Playwright reports a missing browser, run `npx playwright install`.
+
+No tests run on GitHub, so the Git hooks are the test gate. Install them with [lefthook](https://lefthook.dev/):
+
+```bash
 lefthook install
 ```
 
-The pre-commit hook runs staged-file checks for shell and YAML files. The pre-push hook runs the same local build/test entrypoints used by CI:
+Before a commit they check staged shell and YAML files. Before a push they run the proofs, build and full test suite.
 
-```shell
-npm run build
-npm test
-```
+## Troubleshooting
 
-On macOS, `npm test` runs Chromium on the host and Firefox in the pinned
-Playwright v1.65.2 Noble container. Docker is required for the Firefox run.
-The container downloads Node 24.22.1 and verifies its official SHA-256 before
-running the Firefox project, so the repository's Node engine policy remains in
-force. On other hosts, `npm test` runs both projects locally.
-
-Skip hooks only when you have a reason with `LEFTHOOK=0 git ...` or Git's `--no-verify` flag. This fork has no hosted test workflow; the pre-push hook is the test gate.
-
-### Run with certificates (Optional)
-
-**_NB:_** _required for testing clipboard.writeText() in the browser. Feature is only available in secure (https) mode._
-
-```shell
-
-#Install mkcert
-> brew install mkcert
-# generate CA Certs to be trusted by local browsers
-> mkcert install
-# generate certs for local development
-> cd visualsubnetcalc
-# generate certs for local development
-> npm run setup:certs
-# run the local webserver with https
-> npm run local-secure-start
-```
-
-## Running in a container
-
-The application is also available as a container from https://hub.docker.com/r/ckabalan/visualsubnetcalc.
-The Docker build workflow (`.github/workflows/docker-build.yml`) runs only when triggered manually (`workflow_dispatch`); it does not run on pushes or tags.
-
-### Available Image Tags
-
-| Image Tag | Description                                                                                           |
-| --------- | ----------------------------------------------------------------------------------------------------- |
-| develop   | Images built from the develop branch                                                                  |
-| latest    | The latest container image that points to the most recent semantic version built from the main branch |
-| v1.1.7    | Semantic version generated from git tag from the main branch                                          |
-
-### Running locally
-
-```bash
-# Unprivilged container exposes port 8080 and runs as a non root user.
-docker run -d -p8080:8080 --name visualsubnetcalc ckabalan/visualsubnetcalc:latest
-```
+| Problem | Fix |
+| --- | --- |
+| `npm ci` stops with `EBADENGINE` | Switch to the Node version in `.node-version`. |
+| The page opens without styles or buttons do nothing | Run `npm run build`. |
+| Copy buttons fail | Use `localhost` or HTTPS. Browsers block clipboard access on other HTTP addresses. |
+| The pre-push tests report that port 8443 is in use | Stop `npm run local-secure-start` first. |
 
 ## Credits
 
-Split icon made by [Freepik](https://www.flaticon.com/authors/freepik) from [Flaticon](https://www.flaticon.com/).
+- [Caesar Kabalan](https://github.com/ckabalan/visualsubnetcalc) wrote Visual Subnet Calculator.
+- [davidc](https://github.com/davidc/subnets) wrote the original visual subnet calculator that inspired it.
+- The split icon is by [Freepik](https://www.flaticon.com/authors/freepik) from [Flaticon](https://www.flaticon.com/).
 
 ## License
 
-Visual Subnet Calculator is released under the [MIT License](https://opensource.org/licenses/MIT)
+[MIT](LICENSE)

@@ -4,15 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Visual Subnet Calculator - Fork</title>
-    <link rel="stylesheet" href="css/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/base.css" />
     <link href="css/main.css" rel="stylesheet" />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
-    />
     <meta
       name="description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
     />
     <meta name="robots" content="index, follow" />
 
@@ -22,7 +18,7 @@
     <meta property="og:title" content="Visual Subnet Calculator - Split/Join" />
     <meta
       property="og:description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
     />
     <meta
       property="og:image"
@@ -38,7 +34,7 @@
     />
     <meta
       name="twitter:description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
     />
     <meta
       name="twitter:image"
@@ -144,8 +140,7 @@
       <div class="alert alert-primary alert-dismissible show mt-3" role="alert">
         <p class="mb-1">
           Quickly and easily design network layouts. Split and join subnets, add
-          notes and color, then collaborate with others by sharing a custom link
-          to your design.
+          notes and colour, then copy the table or export the design.
         </p>
         <p class="mb-0">
           Enter the network you wish to subnet and use the Split/Join buttons on
@@ -167,11 +162,6 @@
           </div>
           <div>
             <input
-              data-bs-toggle="tooltip"
-              data-bs-placement="top"
-              data-bs-custom-class="custom-tooltip"
-              data-bs-title="Error"
-              data-bs-trigger="manual"
               name="network"
               id="network"
               type="text"
@@ -195,11 +185,6 @@
           </div>
           <div>
             <input
-              data-bs-toggle="tooltip"
-              data-bs-placement="top"
-              data-bs-custom-class="custom-tooltip"
-              data-bs-title="Error"
-              data-bs-trigger="manual"
               name="netsize"
               id="netsize"
               type="text"
@@ -221,7 +206,7 @@
             >
               Go
             </button>
-            <div class="dropdown d-inline">
+            <div class="dropdown d-inline-block">
               <button
                 class="btn btn-secondary dropdown-toggle"
                 type="button"
@@ -587,58 +572,56 @@
         <div
           class="d-inline-block align-top pt-1"
           id="colors_word_open"
-          aria-label="Change Colors"
+          aria-label="Change Colours"
         >
-          <span>Change Colors &#187;</span>
+          <span>Change Colours &#187;</span>
         </div>
         <div
           class="d-inline-block d-none"
           id="color_palette"
-          aria-label="Color Palette"
+          aria-label="Colour Palette"
         >
-          <div role="button" aria-label="Color 1" id="palette_picker_1"></div>
-          <div role="button" aria-label="Color 2" id="palette_picker_2"></div>
-          <div role="button" aria-label="Color 3" id="palette_picker_3"></div>
-          <div role="button" aria-label="Color 4" id="palette_picker_4"></div>
-          <div role="button" aria-label="Color 5" id="palette_picker_5"></div>
-          <div role="button" aria-label="Color 6" id="palette_picker_6"></div>
-          <div role="button" aria-label="Color 7" id="palette_picker_7"></div>
-          <div role="button" aria-label="Color 8" id="palette_picker_8"></div>
-          <div role="button" aria-label="Color 9" id="palette_picker_9"></div>
-          <div role="button" aria-label="Color 10" id="palette_picker_10"></div>
-          <div role="button" id="reset_colors" class="ms-2" aria-label="Reset all colors" title="Reset all colors">
+          <div role="button" aria-label="Colour 1" id="palette_picker_1"></div>
+          <div role="button" aria-label="Colour 2" id="palette_picker_2"></div>
+          <div role="button" aria-label="Colour 3" id="palette_picker_3"></div>
+          <div role="button" aria-label="Colour 4" id="palette_picker_4"></div>
+          <div role="button" aria-label="Colour 5" id="palette_picker_5"></div>
+          <div role="button" aria-label="Colour 6" id="palette_picker_6"></div>
+          <div role="button" aria-label="Colour 7" id="palette_picker_7"></div>
+          <div role="button" aria-label="Colour 8" id="palette_picker_8"></div>
+          <div role="button" aria-label="Colour 9" id="palette_picker_9"></div>
+          <div role="button" aria-label="Colour 10" id="palette_picker_10"></div>
+          <div role="button" id="reset_colors" class="ms-2" aria-label="Reset all colours" title="Reset all colours">
             <span>Reset</span>
           </div>
         </div>
         <div
           class="d-inline-block align-top align-top pt-1 ps-2 d-none"
           id="colors_word_close"
-          aria-label="Stop Changing Colors"
+          aria-label="Stop Changing Colours"
         >
-          <span>&#171; Stop Changing Colors</span>
-        </div>
-        <div class="d-inline-block align-top pt-1 ps-3" id="copy_url">
-          <span>Copy Shareable URL</span>
+          <span>&#171; Stop Changing Colours</span>
         </div>
         <div class="d-inline-block align-top pt-1 ps-3" id="whats_new">
           <a
-            title="Released 2025-05-19"
+            title="Changes in this version"
             class="link-success"
-            href="https://github.com/ckabalan/visualsubnetcalc/releases"
+            href="https://github.com/nickromney/visualsubnetcalc/blob/main/CHANGELOG.md"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="What's New"
-            >v1.4.0 (What's New?)</a
+            >What's New</a
           >
         </div>
+        <div class="d-none pt-1" id="colour_hint" role="status"></div>
       </div>
 
       <!-- Mirror Network Modal -->
-      <div class="modal fade" id="mirrorModal" tabindex="-1" aria-hidden="true">
+      <dialog class="modal" id="mirrorModal" aria-labelledby="mirrorModalLabel">
         <div class="modal-dialog modal-md">
           <div class="modal-content">
             <div class="modal-header">
-              <h5 class="modal-title">Generate Mirror Network</h5>
+              <h5 class="modal-title" id="mirrorModalLabel">Generate Mirror Network</h5>
               <button
                 type="button"
                 class="btn-close"
@@ -715,15 +698,12 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div class="modal fade" id="notifyModal" tabindex="-1" aria-hidden="true">
+      <dialog class="modal" id="notifyModal" aria-labelledby="notifyModalLabel" aria-describedby="notifyModalDescription" role="alertdialog">
         <div class="modal-dialog modal-md">
           <div
             class="modal-content alert-warning"
-            role="alertdialog"
-            aria-labelledby="notifyModalLabel"
-            aria-describedby="notifyModalDescription"
           >
             <div class="modal-header border-bottom-0 pb-1">
               <h3 class="modal-title" id="notifyModalLabel">Warning!</h3>
@@ -739,20 +719,12 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="importExportModal"
-        tabindex="-1"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="importExportModal" aria-labelledby="importExportModalLabel" aria-describedby="importExportModalDescription">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div
             class="modal-content"
-            role="alertdialog"
-            aria-labelledby="importExportModalLabel"
-            aria-describedby="importExportModalDescription"
           >
             <div class="modal-header border-bottom-0 pb-1">
               <h3 class="modal-title" id="importExportModalLabel">
@@ -803,19 +775,13 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="faqModal"
-        tabindex="-1"
-        aria-labelledby="faqModalLabel"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="faqModal" aria-labelledby="faqModalLabel">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
-              <h3 class="modal-title" id="faqModalLabel">
+              <h3 class="modal-title" id="faqModalLabel" id="faqModalLabel">
                 FAQ - Visual Subnet Calculator
               </h3>
               <button
@@ -921,9 +887,7 @@
                 academic subnetting exercises, reflecting real-world network
                 design scenarios. It also uniquely supports specialized cloud
                 subnetting rules, such as AWS and Azure, clearly indicating
-                reserved IP addresses for these platforms. Lastly, it encourages
-                collaboration and community input, continuously refining its
-                capabilities based on real-world user feedback.
+                reserved IP addresses for these platforms.
               </p>
             </div>
             <div class="modal-footer">
@@ -937,15 +901,9 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="aboutModal"
-        tabindex="-1"
-        aria-labelledby="aboutModalLabel"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="aboutModal" aria-labelledby="aboutModalLabel">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
@@ -1175,7 +1133,7 @@
                         </li>
                         <li>
                           <strong>Export Options:</strong> Copy table to
-                          clipboard, share via URL, or print
+                          clipboard, export as JSON, or print
                         </li>
                         <li>
                           <strong>Cloud Modes:</strong> AWS, Azure, and OCI
@@ -1210,23 +1168,16 @@
                   We store nothing, but provide convenient ways for users to
                   save and share their designs.
                 </li>
-                <li>
-                  <span style="font-weight: bold"
-                    >Embrace community contributions.</span
-                  >
-                  Consider and respond to all feedback and pull requests in the
-                  context of these tenets.
-                </li>
               </ul>
               <h4 class="mt-4">Credits</h4>
-              Developed by
+              The original
               <a
-                href="https://www.caesarkabalan.com/"
+                href="https://github.com/ckabalan/visualsubnetcalc"
                 target="_blank"
                 rel="noopener noreferrer"
-                >Caesar Kabalan</a
+                >Visual Subnet Calculator</a
               >
-              with help from
+              was developed by Caesar Kabalan with help from
               <a
                 href="https://github.com/nickromney/visualsubnetcalc/graphs/contributors"
                 target="_blank"
@@ -1234,14 +1185,7 @@
                 >GitHub Contributors</a
               >!<br />
               <br />
-              Special thanks to
-              <a
-                href="https://www.davidc.net/"
-                target="_blank"
-                rel="noopener noreferrer"
-                >davidc</a
-              >
-              for the
+              Special thanks to davidc for the
               <a
                 href="https://www.davidc.net/sites/default/subnets/subnets.html"
                 target="_blank"
@@ -1265,28 +1209,14 @@
                 >Flaticon</a
               >.<br />
               <br />
-              All contributions, even suggestions or bug reports, are welcome
-              at:<br />
-              <ul>
-                <li>
-                  GitHub:
-                  <a
-                    href="https://github.com/nickromney/visualsubnetcalc"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >https://github.com/nickromney/visualsubnetcalc</a
-                  >
-                </li>
-                <li>
-                  LinkedIn:
-                  <a
-                    href="https://www.linkedin.com/in/caesarkabalan/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >Caesar Kabalan</a
-                  >
-                </li>
-              </ul>
+              This is a personal fork, offered as it is and without support. It is open source, so you are welcome to
+              <a
+                href="https://github.com/nickromney/visualsubnetcalc"
+                target="_blank"
+                rel="noopener noreferrer"
+                >take a copy on GitHub</a
+              >
+              and change it to suit you.
             </div>
             <div class="modal-footer">
               <button
@@ -1299,30 +1229,10 @@
             </div>
           </div>
         </div>
-      </div>
-      <script src="js/bootstrap.bundle.min.js"></script>
-      <script src="js/jquery.min.js"></script>
-      <script src="js/jquery.validate.min.js"></script>
-      <script src="js/additional-methods.min.js"></script>
-      <script src="js/lz-string.min.js"></script>
+      </dialog>
+      <script src="js/ui.js"></script>
       <script src="js/main.js"></script>
       <script>
-        // Handle chevron rotation for Auto-Allocation Helper
-        document
-          .getElementById("autoAllocationBody")
-          .addEventListener("shown.bs.collapse", function () {
-            document
-              .querySelector('[data-bs-target="#autoAllocationBody"] i')
-              .classList.replace("bi-chevron-right", "bi-chevron-down");
-          });
-        document
-          .getElementById("autoAllocationBody")
-          .addEventListener("hidden.bs.collapse", function () {
-            document
-              .querySelector('[data-bs-target="#autoAllocationBody"] i')
-              .classList.replace("bi-chevron-down", "bi-chevron-right");
-          });
-
         // Theme switcher functionality
         const htmlElement = document.documentElement;
         const lightButton = document.getElementById('theme_light');

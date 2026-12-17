@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDesign } from './open-design';
 
 async function getClipboardText(page) {
   return page.evaluate(async () => {
@@ -93,10 +94,10 @@ test('Deep /32 Split', async ({ page }) => {
   await page.locator('td.split[data-subnet="10.0.176.0/31"]').click();
   await page.getByRole('textbox', { name: '10.0.176.0/32 Note' }).click();
   await page.getByRole('textbox', { name: '10.0.176.0/32 Note' }).fill('Test Text');
-  await page.getByText('Change Colors »').click();
+  await page.getByText('Change Colours »').click();
   await page.locator('#palette_picker_6').click();
   await page.getByLabel('10.0.176.0/32', { exact: true }).getByLabel('Hosts').click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   const networkAddress = page.getByRole('textbox', { name: 'Network Address' });
   await networkAddress.click();
   await networkAddress.fill('99.0.0.0');
@@ -145,36 +146,36 @@ test('Note Splitting', async ({ page }) => {
 });
 
 test('Note Joining Same', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0B2qAKvQJakAEp9A9gFcANgBNuSAKbdRggA7COAYwCGAF0miAhCAC+iNI0igW0dl14CR4qTPmLVG7Xt2ugA');
+  await openDesign(page, 'note-joining-same');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByLabel('Note Split/Join')).toHaveValue('This should be duplicated!');
 });
 
 test('Note Joining Different', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0B2qAKvQJakAEp9A9gFcANgBNuSAKbdRggA7COAYwCGAF0miAhNwCCIAL6I0jSKBbR2XXgJHipM+YtUbt3AEKGD3oA');
+  await openDesign(page, 'note-joining-different');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByLabel('Note Split/Join')).toBeEmpty();
 });
 
 test('Color Splitting', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Change Colors »').click();
-  await page.getByLabel('Color 5').click();
+  await page.getByText('Change Colours »').click();
+  await page.getByLabel('Colour 5').click();
   await page.getByLabel('10.0.0.0/16', { exact: true }).getByLabel('Hosts').click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   await page.locator('td.split[data-subnet="10.0.0.0/16"]').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/17' })).toHaveCSS('background-color', 'rgb(0, 96, 100)');
   await expect(page.getByRole('row', { name: '10.0.128.0/17' })).toHaveCSS('background-color', 'rgb(0, 96, 100)');
 });
 
 test('Color Joining Same', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0DGqAxAJxIBmhXXIAX0RpGkUC2gduvfgLkCgA');
+  await openDesign(page, 'color-joining-same');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgb(155, 246, 255)');
 });
 
 test('Color Joining Different', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0DGqAxAJxIBmhXXIAX0RpGkUC2isuAEz5JiAxQKA');
+  await openDesign(page, 'test');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
