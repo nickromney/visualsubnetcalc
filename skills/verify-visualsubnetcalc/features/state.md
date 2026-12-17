@@ -1,12 +1,12 @@
 # Design state
 
-A design survives through Import/Export JSON, `?c=` share links and browser history. A clean reload starts over.
+A design survives through Import/Export JSON and browser history. A clean reload starts over.
 
 ## Sub-features
 
 - `state-export-import`: exporting and then importing into another page gives identical rows.
 - `state-history-back`: Back undoes the last split.
-- `state-share-link`: a `?c=` link loads a design (covered by `src/tests/bug-fixes.spec.ts`, not driven here).
+- `state-old-share-link`: a `?c=` link shows a message and does not load the design (covered by `src/tests/no-share-links.spec.ts`, not driven here).
 
 ## How to get to it (user POV)
 

@@ -824,13 +824,16 @@ byId('moveLineDown').addEventListener('click', function() {
 // Generate Mirror functionality
 byId('generateMirror').addEventListener('click', function() {
     // Check if there's a network to mirror
-    let networkInput = byId('network').value;
-    let netsize = byId('netsize').value;
-
-    if (!networkInput || !netsize || tableRows().length === 0) {
+    if (tableRows().length === 0) {
         show_warning_modal('<div class="alert alert-danger">No network to mirror. Please calculate a network first.</div>');
         return;
     }
+
+    // The mirror copies the table, so put back any address or size that was typed without pressing Go
+    const [networkInput, netsize] = Object.keys(subnetMap)[0].split('/');
+    byId('network').value = networkInput;
+    byId('netsize').value = netsize;
+    validateForm();
 
     // Display source network info in modal
     byId('sourceNetworkDisplay').textContent = networkInput + '/' + netsize;
@@ -1787,9 +1790,21 @@ function expandSubnetMap(expandedMap, miniMap, baseNetwork) {
     }
 }
 
+// True when every subnet key is a CIDR block
+function hasValidSubnetKeys(tree) {
+    return Object.keys(tree).filter(key => !key.startsWith('_')).every(key => {
+        const [ip, size, ...rest] = key.split('/');
+        return IPV4_PATTERN.test(ip) && /^([12]?[0-9]|3[0-2])$/.test(size) && rest.length === 0 && hasValidSubnetKeys(tree[key]);
+    });
+}
+
 function importConfig(config) {
     // Version 1 exports have no base_network, but their only top-level subnet is the same thing
     const baseNetwork = config['config_version'] === '1' ? Object.keys(config['subnets'])[0] : config['base_network'];
+    // Check everything before changing the page, so that a bad import leaves the current design alone
+    if (Object.keys(config['subnets']).join() !== baseNetwork || !hasValidSubnetKeys(config['subnets'])) {
+        throw new Error('The design must have one base network, and every subnet must be a CIDR block');
+    }
     const [subnetNet, subnetSize] = baseNetwork.split('/')
     const subnets = sortIPCIDRs(config['subnets']);
     byId('network').value = subnetNet

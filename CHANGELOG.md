@@ -13,6 +13,7 @@ project's releases up to v1.4.0 are on [its own page](https://github.com/ckabala
 - `198.18.0.0/15`, the benchmarking range, is labelled RFC2544.
 - A block only partly inside a special range, such as `10.0.0.0/7`, is labelled Mixed.
 - Mirror suggests only valid, aligned networks of the same address type.
+- Import refuses a design with missing or invalid networks and keeps the current one.
 - The browser's Back button undoes an auto-allocation in one step.
 - Click a row and then a colour swatch to colour it. The picked swatch has a tick, and a line of help says what to do next.
 - Subnet links on coloured rows are easier to read.

@@ -35,11 +35,11 @@ clean: ## Delete test reports and results
 ##@ Tests
 
 .PHONY: test
-test: node_modules/.package-lock.json ## Run the Playwright tests in Chromium and Firefox (Firefox needs Docker on macOS)
+test: node_modules/.package-lock.json ## Run the Playwright tests in Chromium and Firefox
 	npm test
 
 .PHONY: test-chromium
-test-chromium: node_modules/.package-lock.json ## Run the Playwright tests in Chromium only, without Docker
+test-chromium: node_modules/.package-lock.json ## Run the Playwright tests in Chromium only
 	npx playwright test --project=chromium
 
 .PHONY: proofs

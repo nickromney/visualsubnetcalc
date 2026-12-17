@@ -118,6 +118,6 @@ evidence. The project's `dist/` is never modified.
 ## Gotchas
 
 - A plain reload resets the design. State lives in browser history and in
-  share links (`?c=`), not in the clean URL. That is intended, not a bug.
+  exported JSON, not in the URL. That is intended, not a bug.
 - Mode changes apply to the next Go. Switch the mode first, then set the
   network.

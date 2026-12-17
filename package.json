@@ -5,7 +5,7 @@
   },
   "scripts": {
     "build": "rm -rf dist && mkdir dist && cd src && cp -R css js icon index.html 404.html favicon.ico robots.txt sitemap.xml ads.txt ../dist/",
-    "test": "bash scripts/test-playwright.sh",
+    "test": "playwright test",
     "verify-proofs": "bash scripts/verify-proofs.sh",
     "setup:certs": "mkdir -p certs; mkcert -cert-file certs/cert.pem -key-file certs/cert.key localhost 127.0.0.1",
     "start": "node node_modules/http-server/bin/http-server dist -c-1",

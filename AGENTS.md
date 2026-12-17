@@ -230,5 +230,5 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 - Tests: `npm test` from the repository root runs the Playwright Chromium and Firefox projects over HTTPS. It needs `npm run setup:certs` (requires mkcert) and installed browser engines. `npm run local-secure-start` serves `dist` on port 8443.
 - The hook sets `CI=true`, needs its own test server, and refuses an occupied port rather than killing that process.
 - For changes to provider prefix/reservation rules, split/join, allocation or mirroring, run the matching test in `src/tests`.
-- For URL-state changes, check that serialization and reload keep network, subnet hierarchy, notes and colors. Keep old share URLs as compatibility fixtures.
+- For changes to Import / Export or browser history, check that a round trip keeps network, subnet hierarchy, notes and colors. Old share URLs show a message instead of opening.
 - Browser tests prove browser state only, not cloud network deployment.

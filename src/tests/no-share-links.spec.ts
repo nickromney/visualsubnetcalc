@@ -11,7 +11,15 @@ test('an old share link explains itself and leaves a working page', async ({ pag
   expect(page.url()).not.toContain('?c=');
 });
 
-for (const text of ['not json', '{}', '{"config_version":"2","base_network":"10.0.0.0/16"}', 'null']) {
+for (const text of [
+  'not json', '{}', 'null',
+  '{"config_version":"2","base_network":"10.0.0.0/16"}',
+  '{"config_version":"2","base_network":"10.0.0.0/16","subnets":{}}',
+  '{"config_version":"1","subnets":{}}',
+  '{"config_version":"2","base_network":"10.0.0.0","subnets":{"10.0.0.0":{}}}',
+  '{"config_version":"2","base_network":"10.0.0.0/16","subnets":{"10.0.0.0/24":{}}}',
+  '{"config_version":"2","base_network":"10.0.0.0/16","subnets":{"10.0.0.0/16":{"10.0.0.0/99":{},"10.0.128.0/17":{}}}}',
+]) {
   test(`importing ${text} keeps the current design`, async ({ page }) => {
     await importDesign(page, text);
     await expect(page.locator('#notifyModalDescription')).toContainText('nothing was imported');

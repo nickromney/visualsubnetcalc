@@ -147,8 +147,8 @@ Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js
 
 | Command | What it checks |
 | --- | --- |
-| `make test` | Playwright tests in Chromium and Firefox. On macOS, Firefox runs in a container, so Docker must be running. |
-| `make test-chromium` | Chromium only, without Docker |
+| `make test` | Playwright tests in Chromium and Firefox |
+| `make test-chromium` | The same tests in Chromium only |
 | `make proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |
 | `make verify` | The built site in Chromium, Firefox and WebKit |
 | `make ci` | Everything the pre-push hook runs except the proofs |

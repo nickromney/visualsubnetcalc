@@ -36,6 +36,18 @@ test.describe('Fixes made with the speed work', () => {
     });
   }
 
+  test('mirrors the network in the table when the size box was changed without Go', async ({ page }) => {
+    await setNetwork(page, '10.0.0.0', '16');
+    await page.locator('#calcbody td.split').click();
+    await page.fill('#netsize', '24');
+    await page.click('#generateMirror');
+    await expect(page.locator('#sourceNetworkDisplay')).toHaveText('10.0.0.0/16');
+    await page.click('#confirmMirror');
+    await expect(page.locator('#network')).toHaveValue('10.100.0.0');
+    await expect(page.locator('#netsize')).toHaveValue('16');
+    await expect(page.locator('#calcbody .row_address')).toHaveText(['10.100.0.0/17', '10.100.128.0/17']);
+  });
+
   test('labels blocks by their whole range', async ({ page }) => {
     const labels = await page.evaluate(() =>
       // @ts-ignore global from main.js

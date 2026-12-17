@@ -46,6 +46,15 @@ test('About Dialog', async ({ page }) => {
   await expect(page.getByLabel('About Visual Subnet Calculator').getByText('Close')).toBeVisible();
 });
 
+test('About credits link to the original projects, not to personal sites', async ({ page }) => {
+  await page.goto('/');
+  const about = page.locator('#aboutModal');
+  await expect(about).toContainText('Caesar Kabalan');
+  await expect(about.locator('a[href="https://github.com/ckabalan/visualsubnetcalc"]')).toHaveCount(1);
+  await expect(about.locator('a[href="https://www.davidc.net/sites/default/subnets/subnets.html"]')).toHaveCount(1);
+  await expect(about.locator('a[href*="caesarkabalan.com"], a[href="https://www.davidc.net/"]')).toHaveCount(0);
+});
+
 test('GitHub Link', async ({ page, context }) => {
   // Exercise our link and popup contract; upstream GitHub markup is outside
   // this local acceptance boundary and must not require an external account.
