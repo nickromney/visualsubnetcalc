@@ -346,16 +346,15 @@ $('#toggleColumns').on('click', function() {
 let splitJoinVisible = true;
 $('#toggleSplitJoin').on('click', function() {
     splitJoinVisible = !splitJoinVisible;
-    document.querySelectorAll('#calcbody tr').forEach(forgetRow);
+    // A class on the table also covers rows that are rendered later
+    $('#calc').toggleClass('split-join-hidden', !splitJoinVisible);
 
     if (splitJoinVisible) {
         // Show Split/Join columns
-        $('.split, .join').show();
         $('#splitHeader, #joinHeader').parent().show();
         $(this).html('<i class="bi bi-arrows-expand"></i> Hide Split/Join');
     } else {
         // Hide Split/Join columns
-        $('.split, .join').hide();
         $('#splitHeader, #joinHeader').parent().hide();
         $(this).html('<i class="bi bi-arrows-collapse"></i> Show Split/Join');
     }
@@ -414,7 +413,7 @@ $('#copyTable').on('click', function() {
         }
 
         // Get address type for parent network
-        let parentType = addressTypeLabel(networkInput);
+        let parentType = addressTypeLabel(networkInput, parseInt(netsize));
 
         // Always include all columns
         let parentRow = [
@@ -452,7 +451,7 @@ $('#copyTable').on('click', function() {
         let typeText = row.find('.row_type').text().trim();
         if (!typeText) {
             // Calculate if not visible
-            typeText = addressTypeLabel(ip);
+            typeText = addressTypeLabel(ip, parseInt(cidr));
         }
         rowData.push(typeText); // Type
 
@@ -617,7 +616,7 @@ $('#copySourceAndMirror').on('click', function() {
     }
 
     // Get address type for source parent network
-    let sourceParentType = addressTypeLabel(sourceData.network);
+    let sourceParentType = addressTypeLabel(sourceData.network, parseInt(sourceData.netsize));
 
     // Add source parent row with actual label
     let sourceParentRow = [
@@ -671,7 +670,7 @@ $('#copySourceAndMirror').on('click', function() {
     }
 
     // Get address type for mirror parent network
-    let mirrorParentType = addressTypeLabel(mirrorData.network);
+    let mirrorParentType = addressTypeLabel(mirrorData.network, parseInt(mirrorData.netsize));
 
     // Add mirror parent row with actual label
     let mirrorParentRow = [
@@ -780,9 +779,6 @@ $('#copySourceAndMirror').on('click', function() {
     }
 });
 
-// Store source allocation data for dual copy
-let sourceAllocationData = null;
-
 
 // Reorder lines in auto-allocation textarea
 $('#moveLineUp').on('click', function() {
@@ -869,13 +865,7 @@ $('#generateMirror').on('click', function() {
     $('#mirrorSizeHint').text('Enter the base network for the mirror (must use same CIDR size as original - /' + netsize + ')');
 
     // Pre-fill the modal with a suggested mirror network
-    let currentBase = networkInput.split('.');
-    if (currentBase.length === 4) {
-        // Try to suggest a mirror by incrementing the second octet
-        let secondOctet = parseInt(currentBase[1]);
-        let suggestedMirror = currentBase[0] + '.' + (secondOctet + 100) + '.0.0';
-        $('#mirrorNetwork').val(suggestedMirror);
-    }
+    $('#mirrorNetwork').val(suggestMirrorNetwork(networkInput, parseInt(netsize)));
 
     // Reset validation state and trigger validation on pre-filled value
     $('#mirrorNetwork').removeClass('is-valid is-invalid');
@@ -893,7 +883,6 @@ $('#generateMirror').on('click', function() {
 // Confirm mirror generation
 $('#confirmMirror').on('click', function() {
     let mirrorBase = $('#mirrorNetwork').val().trim();
-    let mirrorLabel = $('#mirrorLabel').val().trim();
 
     if (!mirrorBase) {
         alert('Please enter a mirror network base address');
@@ -929,7 +918,7 @@ $('#confirmMirror').on('click', function() {
     mirrorModal.hide();
 
     // Generate the mirror allocation
-    generateMirrorAllocation(mirrorBase, originalSize, mirrorLabel);
+    generateMirrorAllocation(mirrorBase, originalSize);
 });
 
 // Function to generate mirror data from source data
@@ -969,7 +958,7 @@ function generateMirrorData(sourceData, mirrorBase, mirrorLabel) {
         }
 
         // Determine type
-        let type = addressTypeLabel(mirrorIp);
+        let type = addressTypeLabel(mirrorIp, cidr);
 
         mirrorData.rows.push({
             subnet: mirrorIp + '/' + cidr,
@@ -1016,62 +1005,29 @@ function captureTableData() {
     return data;
 }
 
-function generateMirrorAllocation(mirrorBase, netSize, label) {
-    // Store source allocation data before replacing
-    sourceAllocationData = captureTableData();
-
-    // Collect all existing subnets with their sizes
-    let subnets = [];
-    $('#calcbody tr').each(function() {
-        let subnetAddress = $(this).find('.row_address').text().trim();
-        if (subnetAddress) {
-            let [ip, cidr] = subnetAddress.split('/');
-            let note = $(this).find('.note input').val() || '';
-            subnets.push({
-                originalIp: ip,
-                cidr: parseInt(cidr),
-                note: note
-            });
-        }
-    });
-
-    if (subnets.length === 0) {
-        show_warning_modal('<div class="alert alert-danger">No subnets found to mirror.</div>');
-        return;
-    }
-
-    // Calculate mirror subnets
-    let mirrorSubnets = [];
-    let originalBase = ip2int($('#network').val());
-    let mirrorBaseInt = ip2int(mirrorBase);
-
-    subnets.forEach(subnet => {
-        let originalInt = ip2int(subnet.originalIp);
-        let offset = originalInt - originalBase;
-        let mirrorInt = mirrorBaseInt + offset;
-        let mirrorIp = int2ip(mirrorInt);
-
-        mirrorSubnets.push({
-            network: mirrorIp + '/' + subnet.cidr,
-            note: subnet.note + (label ? ' (' + label + ')' : ' (Mirror)')
-        });
-    });
-
-    // Create allocation text for auto-allocation
-    let allocationText = mirrorSubnets.map(s => s.network + ',' + s.note).join('\n');
-
-    // Clear current table and run auto-allocation with mirror
+// Moves the whole design to the mirror network. Notes and colors stay as they are.
+function generateMirrorAllocation(mirrorBase, netSize) {
     $('#network').val(mirrorBase);
     $('#netsize').val(netSize);
-    $('#autoAllocateInput').val(allocationText);
+    subnetMap = changeBaseNetwork(mirrorBase + '/' + netSize);
+    renderTable(operatingMode);
+    updateBrowserHistory();
+}
 
-    // Trigger calculation
-    $('#btn_go').click();
-
-    // After a short delay, trigger auto-allocation
-    setTimeout(function() {
-        $('#autoAllocate').click();
-    }, 500);
+// Suggests a network of the same size that is aligned, does not overlap the source and has the same
+// address type. Returns '' when there is none, as for 10.0.0.0/8.
+function suggestMirrorNetwork(network, netSize) {
+    const source = ip2int(network);
+    const size = subnet_addresses(netSize);
+    const type = getAddressType(network, netSize);
+    const hundredOctetsOn = ip2int(get_network(int2ip(source + 100 * 2 ** 16), netSize));
+    for (const candidate of [hundredOctetsOn, source + size, source - size]) {
+        const inRange = candidate >= 0 && candidate + size <= 2 ** 32;
+        if (inRange && candidate !== source && getAddressType(int2ip(candidate), netSize) === type) {
+            return int2ip(candidate);
+        }
+    }
+    return '';
 }
 
 // Keyboard navigation for notes field
@@ -1346,8 +1302,8 @@ function rowHtml({ network, netSize, colspan, note, notesWidth, color, joins }, 
     let hostCount = 1 + usableLast - usableFirst
 
     // Determine address type for Type column
-    let addressType = getAddressType(network);
-    let addressTypeDisplay = addressTypeLabel(network);
+    let addressType = getAddressType(network, netSize);
+    let addressTypeDisplay = addressTypeLabel(network, netSize);
     let rowClass = addressType === 'public' ? '' : ' class="' + addressType + '-row"';
 
     let styleTag = ''
@@ -1403,52 +1359,35 @@ function cidr2mask(cidr) {
     return int2ip(mask >>> 0);
 }
 
-// Check if an IP address is in RFC1918 private address space
-function isRFC1918(ip) {
-    const ipInt = typeof ip === 'string' ? ip2int(ip) : ip;
+const SPECIAL_RANGES = [
+    ['rfc1918', '10.0.0.0/8'],
+    ['rfc1918', '172.16.0.0/12'],
+    ['rfc1918', '192.168.0.0/16'],
+    ['rfc6598', '100.64.0.0/10'],
+    ['rfc2544', '198.18.0.0/15'],
+].map(([type, cidr]) => {
+    const [ip, size] = cidr.split('/');
+    return { type, first: ip2int(ip), last: subnet_last_address(ip2int(ip), +size) };
+});
 
-    // 10.0.0.0/8 (10.0.0.0 - 10.255.255.255)
-    if (ipInt >= 0x0A000000 && ipInt <= 0x0AFFFFFF) return true;
-
-    // 172.16.0.0/12 (172.16.0.0 - 172.31.255.255)
-    if (ipInt >= 0xAC100000 && ipInt <= 0xAC1FFFFF) return true;
-
-    // 192.168.0.0/16 (192.168.0.0 - 192.168.255.255)
-    if (ipInt >= 0xC0A80000 && ipInt <= 0xC0A8FFFF) return true;
-
-    return false;
-}
-
-// Check if an IP address is in RFC6598 shared address space (CGNAT)
-function isRFC6598(ip) {
-    const ipInt = typeof ip === 'string' ? ip2int(ip) : ip;
-
-    // 100.64.0.0/10 (100.64.0.0 - 100.127.255.255)
-    return ipInt >= 0x64400000 && ipInt <= 0x647FFFFF;
-}
-
-// Check if an IP address is in RFC2544 benchmarking address space
-function isRFC2544(ip) {
-    const ipInt = typeof ip === 'string' ? ip2int(ip) : ip;
-
-    // 198.18.0.0/15 (198.18.0.0 - 198.19.255.255)
-    return ipInt >= 0xC6120000 && ipInt <= 0xC613FFFF;
-}
-
-// Get the address type, used for the row's CSS class
-function getAddressType(ip) {
-    if (isRFC1918(ip)) return 'rfc1918';
-    if (isRFC6598(ip)) return 'rfc6598';
-    if (isRFC2544(ip)) return 'rfc2544';
+// Get the address type of a whole subnet, used for the row's CSS class. A subnet that is only partly
+// inside a special range, such as 10.0.0.0/7, is 'mixed'.
+function getAddressType(ip, netSize = 32) {
+    const first = ip2int(ip);
+    const last = subnet_last_address(first, netSize);
+    for (const range of SPECIAL_RANGES) {
+        if (first >= range.first && last <= range.last) return range.type;
+        if (first <= range.last && last >= range.first) return 'mixed';
+    }
     return 'public';
 }
 
-// Get the address type as shown in the Type column and in copied tables
-function addressTypeLabel(ip) {
-    const type = getAddressType(ip);
-    return type === 'public' ? 'Public' : type.toUpperCase();
-}
+const ADDRESS_TYPE_LABELS = { rfc1918: 'RFC1918', rfc6598: 'RFC6598', rfc2544: 'RFC2544', mixed: 'Mixed', public: 'Public' };
 
+// Get the address type as shown in the Type column and in copied tables
+function addressTypeLabel(ip, netSize) {
+    return ADDRESS_TYPE_LABELS[getAddressType(ip, netSize)];
+}
 
 function toBase36(num) {
     return num.toString(36);
@@ -2339,12 +2278,16 @@ $('#btn_auto_allocate').on('click', function() {
         return;
     }
 
-    // First, ensure we have a completely clean base network
-    // Force a full reset by clearing the subnet map first
-    subnetMap = {};
-    $('#btn_go').click();
+    if (!$('#input_form').valid()) {
+        show_warning_modal('<div>Please correct the errors in the form!</div>');
+        return;
+    }
+    $('#input_form')[0].classList.add('was-validated');
 
-    // The click handler above runs synchronously, so the base network is ready
+    // Start from an empty base network
+    subnetMap = {};
+    reset();
+
     try {
             let rootNetwork = get_network(baseNetwork, baseNetSize);
             let rootCidr = `${rootNetwork}/${baseNetSize}`;
@@ -2477,6 +2420,7 @@ $('#btn_auto_allocate').on('click', function() {
         }
 
         $('#allocation_results').html(resultsHtml);
+        updateBrowserHistory();
     } catch (error) {
         console.error('Auto-allocation error:', error);
         $('#allocation_results').html('<div class="alert alert-danger">An error occurred during allocation: ' + error.message + '</div>');

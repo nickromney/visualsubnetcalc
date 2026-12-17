@@ -88,13 +88,12 @@ Select **Show Additional Columns** to see the Type column. Copy Table always inc
 | [RFC1918](https://www.rfc-editor.org/rfc/rfc1918) | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Private networks |
 | [RFC6598](https://www.rfc-editor.org/rfc/rfc6598) | `100.64.0.0/10` | Carrier-grade NAT |
 | [RFC2544](https://www.rfc-editor.org/rfc/rfc2544) | `198.18.0.0/15` | Network device benchmarking |
+| Mixed | Blocks partly inside a range above, such as `10.0.0.0/7` | |
 | Public | Everything else | |
 
 ## Limitations
 
 - IPv4 only.
-- The type comes from the first address in the subnet. A block wider than a reserved range, such as `10.0.0.0/7`, is
-  labeled RFC1918 even though half of it is public.
 - Special ranges other than those above, such as loopback and multicast, are labeled Public.
 - Very large designs make long share URLs, which some chat and email tools cut off. Export JSON instead.
 
@@ -104,7 +103,7 @@ There is no backend. A design stays in your browser until you copy, export or sh
 saved between visits. A share URL contains the full design, including notes, and the web host receives it when someone
 opens the link.
 
-The page loads its icon stylesheet and font from the jsDelivr CDN. Everything else comes from the site itself.
+The page loads everything from the site itself, with no CDN or other third party.
 
 ## Run it locally
 

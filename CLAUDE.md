@@ -180,7 +180,7 @@ The table supports toggling additional columns for detailed information:
 - **IP** - First IP address of the subnet
 - **CIDR** - CIDR notation (e.g., /24)
 - **Mask** - Subnet mask in dotted decimal (e.g., 255.255.255.0)
-- **Type** - Address type (RFC1918, RFC6598, RFC2544, Public)
+- **Type** - Address type (RFC1918, RFC6598, RFC2544, Mixed, Public)
 
 Column visibility is toggled via "Show/Hide Additional Columns" button.
 
@@ -202,7 +202,7 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 - Detects RFC1918 private addresses (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
 - Detects RFC6598 shared address space (100.64.0.0/10)
 - Detects RFC2544 benchmarking address space (198.18.0.0/15)
-- Shows Type column with values: RFC1918, RFC6598, RFC2544, or Public
+- Shows Type column with values: RFC1918, RFC6598, RFC2544, Mixed (partly inside one of these ranges), or Public
 
 #### Copy Table Enhancement
 - Copies ALL columns including additional columns
