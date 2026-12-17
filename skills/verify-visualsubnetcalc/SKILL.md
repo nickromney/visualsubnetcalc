@@ -59,7 +59,7 @@ C launch           # VERIFY_PORT=8281 C launch if 8280 is taken
 `dist/`, installed dependencies, VCS data, local secret/config files and local
 certificates. It links the existing `node_modules`, runs `npm run build` in
 that owned snapshot, records the SHA-256 of its `dist/js/main.js`, and serves
-that isolated `dist/` with the repo's `http-server` on 127.0.0.1:8280. The
+that isolated `dist/` with `scripts/serve.mjs` on 127.0.0.1:8280. The
 project's existing `dist/` is left untouched. Cleanup removes only state with
 this run's ownership marker and stops only this run's server. That leaves
 `npm start` (8080) and the Playwright web server (8443) free.

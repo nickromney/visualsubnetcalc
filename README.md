@@ -140,7 +140,7 @@ Then open <https://localhost:8443>.
 src/ ─► npm run build (copies files) ─► dist/ ─► Cloudflare Pages
 ```
 
-The page has no runtime dependencies. The npm packages are only for tests and the local server. `src/css/base.css` is a
+The page has no runtime dependencies. The npm packages are only for tests; the local server is `scripts/serve.mjs`, which uses only Node. `src/css/base.css` is a
 cut-down copy of Bootstrap's stylesheet, so a Bootstrap class that the page has not used before needs its rules added there.
 
 Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js/main.js`](src/js/main.js).

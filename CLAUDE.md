@@ -33,7 +33,7 @@ The calculator supports multiple cloud provider modes with different subnet rest
 ```bash
 cd src
 nvm use                    # Use Node.js version 20 (if using nvm)
-npm install               # Install test tools and the local server; the page itself has no dependencies
+npm install               # Install test tools; the page and the local server (scripts/serve.mjs) have no dependencies
 npm run build             # Copy src/ to dist/
 ```
 

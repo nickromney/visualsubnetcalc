@@ -37,7 +37,7 @@ To prove a change in the served page, run `make verify` (or `make verify-dry-run
 ```bash
 # Run from the repository root, where package.json lives.
 nvm use                    # Use Node.js version 20 (if using nvm)
-npm install               # Install test tools and the local server; the page itself has no dependencies
+npm install               # Install test tools; the page and the local server (scripts/serve.mjs) have no dependencies
 npm run build             # Copy src/ to dist/
 ```
 

@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
  *
  * Prerequisites:
  * 1. Run `npm run build` to compile source to dist
- * 2. Run `npm start` or `npx http-server dist -p 8080` to serve dist
+ * 2. Run `npm start` to serve dist
  * 3. Run tests with `NO_SERVER=1 npm test tests/theme-switcher.spec.ts`
  */
 test.describe('Theme Switcher Feature', () => {

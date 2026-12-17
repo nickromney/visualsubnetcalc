@@ -8,12 +8,11 @@
     "test": "playwright test",
     "verify-proofs": "bash scripts/verify-proofs.sh",
     "setup:certs": "mkdir -p certs; mkcert -cert-file certs/cert.pem -key-file certs/cert.key localhost 127.0.0.1",
-    "start": "node node_modules/http-server/bin/http-server dist -c-1",
-    "local-secure-start": "node node_modules/http-server/bin/http-server dist -c-1 -C certs/cert.pem -K certs/cert.key -S -p 8443"
+    "start": "node scripts/serve.mjs dist",
+    "local-secure-start": "node scripts/serve.mjs dist --port 8443 --cert certs/cert.pem --key certs/cert.key"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^22.7.5",
-    "http-server": "^14.1.1"
+    "@types/node": "^22.7.5"
   }
 }

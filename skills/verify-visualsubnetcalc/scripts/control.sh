@@ -15,7 +15,7 @@ VK_DEFAULT_BASE_DIR="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/.veri
 
 vk_commands_help() {
   cat <<'HELP'
-  launch                                      npm run build (dist/ is git-ignored), serve dist with http-server, record main.js hash
+  launch                                      npm run build (dist/ is git-ignored), serve dist with scripts/serve.mjs, record main.js hash
   doctor                                      read-only: our process group owns the port and the served main.js is this run's build
   drive split <net> <prefix> [cidr...]        enter network, split each listed row, export config
   drive mode <standard|aws|azure|oci> <net> <prefix>
@@ -115,7 +115,7 @@ cmd_launch() {
     || { vk_fail "build failed; see $EVIDENCE/build.log"; return 1; }
   shasum -a 256 "$BUILD_DIST/js/main.js" | awk '{print $1}' > "$STATE/main.sha"
   vk_spawn_group "$STATE/server.pid" "$EVIDENCE/server.log" \
-    node "$VK_ROOT/node_modules/http-server/bin/http-server" "$BUILD_DIST" -c-1 -a 127.0.0.1 -p "$PORT"
+    node "$VK_ROOT/scripts/serve.mjs" "$BUILD_DIST" --port "$PORT"
   if ! vk_wait_for 30 curl -fsS -o /dev/null "$URL/index.html"; then
     vk_stop_group "$STATE/server.pid"
     vk_fail "not ready; see $EVIDENCE/server.log"; return 1

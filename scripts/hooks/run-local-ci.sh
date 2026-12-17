@@ -21,7 +21,7 @@ fi
 cd "${HOOKS_REPO_ROOT}"
 
 node scripts/check-node-security-floor.mjs
-node --test tests/node-security-floor.test.mjs
+node --test tests/node-security-floor.test.mjs tests/serve.test.mjs
 
 env -u VIRTUAL_ENV uv run --locked python -m unittest discover -s tests -p 'test_*policy.py' -v
 
