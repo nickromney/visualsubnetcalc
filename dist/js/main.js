@@ -488,7 +488,7 @@ $('#copyTable').on('click', function() {
                 // Show success feedback
                 let btn = $('#copyTable');
                 let originalHtml = btn.html();
-                btn.html('<i class="bi bi-check-circle"></i> Copied!');
+                btn.html('<i class="bi bi-check2"></i> Copied!');
                 btn.removeClass('btn-outline-secondary').addClass('btn-success');
 
                 setTimeout(function() {
@@ -501,7 +501,7 @@ $('#copyTable').on('click', function() {
                     // Show success feedback
                     let btn = $('#copyTable');
                     let originalHtml = btn.html();
-                    btn.html('<i class="bi bi-check-circle"></i> Copied!');
+                    btn.html('<i class="bi bi-check2"></i> Copied!');
                     btn.removeClass('btn-outline-secondary').addClass('btn-success');
 
                     setTimeout(function() {
@@ -519,7 +519,7 @@ $('#copyTable').on('click', function() {
                 // Show success feedback
                 let btn = $('#copyTable');
                 let originalHtml = btn.html();
-                btn.html('<i class="bi bi-check-circle"></i> Copied!');
+                btn.html('<i class="bi bi-check2"></i> Copied!');
                 btn.removeClass('btn-outline-secondary').addClass('btn-success');
 
                 setTimeout(function() {
@@ -536,7 +536,7 @@ $('#copyTable').on('click', function() {
             // Show success feedback
             let btn = $('#copyTable');
             let originalHtml = btn.html();
-            btn.html('<i class="bi bi-check-circle"></i> Copied!');
+            btn.html('<i class="bi bi-check2"></i> Copied!');
             btn.removeClass('btn-outline-secondary').addClass('btn-success');
 
             setTimeout(function() {
@@ -1829,7 +1829,8 @@ function set_usable_ips_title(operatingMode) {
             $('#useableHeader').html('Usable IPs')
             break;
     }
-    $('[data-bs-toggle="tooltip"]').tooltip()
+    // Table rows are covered by the handler set up on page load
+    $('[data-bs-toggle="tooltip"]').not('#calcbody *').tooltip()
 }
 
 function show_warning_modal(message) {
@@ -1839,6 +1840,14 @@ function show_warning_modal(message) {
 }
 
 $( document ).ready(function() {
+
+    // The only rule needed from jQuery Validation's 22 KB additional-methods.js
+    $.validator.addMethod('pattern', function(value, element, pattern) {
+        return this.optional(element) || new RegExp('^(?:' + pattern + ')$').test(value);
+    }, 'Invalid format.');
+
+    // One tooltip handler for every row, so rendering does not have to set up each row's link
+    new bootstrap.Tooltip(document.getElementById('calcbody'), { selector: '[data-bs-toggle="tooltip"]' });
 
     // Initialize the jQuery Validation on the form
     var validator = $('#input_form').validate({
