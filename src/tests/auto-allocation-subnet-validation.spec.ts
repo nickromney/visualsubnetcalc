@@ -96,7 +96,7 @@ test.describe('Subnet Requirements Validation', () => {
 
     // Click to collapse
     await page.click('[data-bs-target="#autoAllocationBody"]');
-    await page.waitForSelector('#autoAllocationBody:not(.show)');
+    await expect(page.locator('#autoAllocationBody')).toBeHidden();
     await expect(page.locator('[data-bs-target="#autoAllocationBody"] i')).toHaveClass(/bi-chevron-right/);
   });
 });

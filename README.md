@@ -1,6 +1,6 @@
 # Visual Subnet Calculator
 
-Plan an IPv4 network by splitting and joining subnets on screen, then share the design as a link.
+Plan an IPv4 network by splitting and joining subnets on screen, then copy the table or export the design.
 
 **Use it now: [visualsubnetcalculator.pages.dev](https://visualsubnetcalculator.pages.dev/)**. There is nothing to install and no account.
 
@@ -19,21 +19,21 @@ This is a fork of [ckabalan/visualsubnetcalc](https://github.com/ckabalan/visual
 | Network analysis | Reports utilization, gaps, overlaps and misaligned subnets. |
 | Mirror | Copies a `10.0.0.0/16` layout to `10.100.0.0/16` for blue-green or disaster recovery sites. |
 | Copy Table | Pastes as cells into Excel and as a table into Confluence or Word. |
-| Share and export | Copies the whole design as a URL, or exports it as JSON. |
+| Import and export | Saves the whole design as JSON text, and opens it again. |
 | Address types | Labels RFC 1918, RFC 6598 and RFC 2544 ranges. |
 
 The original project has split and join, cloud modes, notes, colors, share URLs and JSON import and export. This fork adds
 auto-allocation, network analysis, mirroring, Copy Table, the IP, CIDR, Mask and Type columns, address type labels, a
-light and dark theme, and keyboard navigation.
+light and dark theme, and keyboard navigation. It does not have share URLs.
 
 ## Quick start
 
 1. Enter a network, such as `10.0.0.0` and `16`, and select **Go**. You can also paste `10.0.0.0/16` into the address box.
 2. Click a cell in the Split column to halve that subnet.
 3. Type in the Note column, or select **Change Colors** to color rows.
-4. Select **Copy Shareable URL** to send the design to someone else.
+4. To save the design or send it to someone, open **Tools**, then **Import / Export**, and copy the JSON text.
 
-To use a cloud mode or import and export JSON, open the **Tools** menu.
+The cloud modes are also in the **Tools** menu.
 
 ### Auto-allocation
 
@@ -95,13 +95,12 @@ Select **Show Additional Columns** to see the Type column. Copy Table always inc
 
 - IPv4 only.
 - Special ranges other than those above, such as loopback and multicast, are labeled Public.
-- Very large designs make long share URLs, which some chat and email tools cut off. Export JSON instead.
+- Share links from the original project or from earlier versions of this fork do not open. Use Import / Export.
 
 ## Privacy
 
-There is no backend. A design stays in your browser until you copy, export or share it. Only the theme choice is
-saved between visits. A share URL contains the full design, including notes, and the web host receives it when someone
-opens the link.
+There is no backend. A design stays in your browser until you copy or export it. Only the theme choice is
+saved between visits.
 
 The page loads everything from the site itself, with no CDN or other third party.
 
@@ -146,11 +145,11 @@ The `ckabalan/visualsubnetcalc` image on Docker Hub is the original project, wit
 ## Development
 
 ```text
-src/index.html ─┐
-src/js/main.js ─┼─ npm run build ─► dist/ ─► Cloudflare Pages
-src/scss/ ──────┤
-node_modules/ ──┘  Bootstrap, jQuery, jQuery Validation and lz-string
+src/ ─► npm run build (copies files) ─► dist/ ─► Cloudflare Pages
 ```
+
+The page has no runtime dependencies. The npm packages are only for tests and the local server. `src/css/base.css` is a
+cut-down copy of Bootstrap's stylesheet, so a Bootstrap class that the page has not used before needs its rules added there.
 
 Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js/main.js`](src/js/main.js).
 
@@ -176,8 +175,7 @@ Before a commit they check staged shell and YAML files. Before a push they run t
 | Problem | Fix |
 | --- | --- |
 | `npm ci` stops with `EBADENGINE` | Switch to the Node version in `.node-version`. |
-| `sass: command not found` | Run `npm ci` in the repository root, not in `src/`. |
-| The page opens without styles or buttons do nothing | Run `npm run build`. `dist/` in Git does not include every library. |
+| The page opens without styles or buttons do nothing | Run `npm run build`. |
 | Copy buttons fail | Use `localhost` or HTTPS. Browsers block clipboard access on other HTTP addresses. |
 | The pre-push tests report that port 8443 is in use | Stop `npm run local-secure-start` first. |
 

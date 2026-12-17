@@ -16,7 +16,6 @@ test('Default Homepage Rendering', async ({ page }) => {
   // This "default no color" check could maybe be improved. May not be reliable cross-browser.
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByLabel('Change Colors').locator('span')).toContainText('Change Colors »');
-  await expect(page.locator('#copy_url')).toContainText('Copy Shareable URL');
 });
 
 

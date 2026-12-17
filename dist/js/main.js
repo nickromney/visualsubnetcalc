@@ -73,9 +73,18 @@ let noteTimeout;
 let operatingMode = 'Standard'
 let previousOperatingMode = 'Standard'
 let inflightColor = 'NONE'
-let urlVersion = '1'
 let configVersion = '2'
 let focusedSubnetRow = null;
+
+const IPV4_PATTERN = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+
+// Runs handler, with `this` set to the matching element, for events on elements inside root
+function onMatching(root, type, selector, handler) {
+    root.addEventListener(type, event => {
+        const element = event.target.closest?.(selector);
+        if (element && root.contains(element)) { handler.call(element, event); }
+    });
+}
 
 const netsizePatterns = {
     Standard: '^([12]?[0-9]|3[0-2])$',
@@ -91,9 +100,8 @@ const minSubnetSizes = {
     OCI: 30,
 };
 
-$('input#network').on('paste', function (e) {
-    const clipboardData = e.originalEvent?.clipboardData || window.clipboardData;
-    const pastedData = (clipboardData?.getData('text') || '').trim();
+byId('network').addEventListener('paste', function (e) {
+    const pastedData = (e.clipboardData?.getData('text') || '').trim();
     if (!pastedData.includes('/')) {
         return;
     }
@@ -105,19 +113,21 @@ $('input#network').on('paste', function (e) {
         return;
     }
 
-    $('#network').val(network).trigger('input');
-    $('#netsize').val(netSize).trigger('input');
+    byId('network').value = network;
+    byId('netsize').value = netSize;
+    byId('input_form').classList.add('was-validated');
     e.preventDefault();
 });
 
 // Keyboard shortcuts (inspired by https://visualsubnetcalc.pages.dev/)
-$(document).on('click', '#calcbody tr', function () {
+onMatching(document, 'click', '#calcbody tr', function () {
     focusedSubnetRow = this;
 });
 
-$(document).on('keydown', function (e) {
+document.addEventListener('keydown', function (e) {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (document.querySelector('dialog[open]')) return;
 
     if (focusedSubnetRow && !document.body.contains(focusedSubnetRow)) {
         focusedSubnetRow = null;
@@ -158,79 +168,94 @@ $(document).on('keydown', function (e) {
     }
 });
 
-$("input#network").on('keydown', function (e) {
+byId('network').addEventListener('keydown', function (e) {
     if (e.key === '/') {
         e.preventDefault()
-        $('input#netsize').focus().select()
+        byId('netsize').focus()
+        byId('netsize').select()
     }
 });
 
-$('input#network,input#netsize').on('input', function() {
-    $('#input_form')[0].classList.add('was-validated');
-})
+for (const id of ['network', 'netsize']) {
+    byId(id).addEventListener('input', function() {
+        byId('input_form').classList.add('was-validated');
+        // Once a field shows an error, check it again on every change
+        if (this.classList.contains('error')) { validateField(this); }
+    });
+    byId(id).addEventListener('focusout', function() { validateField(this); });
+}
+
+function fieldError({ id, value }) {
+    if (id === 'network') {
+        if (value === '') { return 'Please enter a network'; }
+        return IPV4_PATTERN.test(value) ? '' : 'Must be a valid IPv4 Address';
+    }
+    if (value === '') { return 'Please enter a network size'; }
+    if (new RegExp(netsizePatterns[operatingMode]).test(value)) { return ''; }
+    const modeNames = { AWS: 'AWS Mode - ', AZURE: 'Azure Mode - ', OCI: 'OCI Mode - ' };
+    return (modeNames[operatingMode] || '') + 'Smallest size is /' + minSubnetSizes[operatingMode];
+}
+
+function validateField(input) {
+    const error = fieldError(input);
+    input.classList.toggle('error', error !== '');
+    input.setAttribute('aria-invalid', error !== '');
+    if (error) { showTooltip(input, error, 'tooltip-error'); } else { hideTooltip(input); }
+    return error === '';
+}
+
+function validateForm() {
+    return ['network', 'netsize'].map(id => validateField(byId(id))).every(Boolean);
+}
 
 // Add validation feedback to mirror network input
-$('#mirrorNetwork').on('input', function() {
-    let value = $(this).val().trim();
-    let ipv4Regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-
-    if (value === '') {
-        $(this).removeClass('is-valid is-invalid');
-        // Disable buttons when empty
-        $('#copySourceAndMirror, #confirmMirror').prop('disabled', true);
-    } else if (ipv4Regex.test(value)) {
-        // Valid IP - now check alignment
-        let originalSize = parseInt($('#netsize').val());
-        let mirrorInt = ip2int(value);
-        let maskBits = 32 - originalSize;
-        let mirrorAligned = ((mirrorInt >>> maskBits) << maskBits) >>> 0;
-
-        if (mirrorInt === mirrorAligned) {
-            $(this).removeClass('is-invalid').addClass('is-valid');
-            $('#mirrorSizeHint').removeClass('text-danger').addClass('text-muted').text('Enter the base network for the mirror (must use same CIDR size as original - /' + originalSize + ')');
-            // Enable buttons
-            $('#copySourceAndMirror, #confirmMirror').prop('disabled', false);
-        } else {
-            $(this).removeClass('is-valid').addClass('is-invalid');
-            $('#mirrorSizeHint').removeClass('text-muted').addClass('text-danger').text('Network must be aligned to /' + originalSize + ' boundary');
-            // Disable buttons
-            $('#copySourceAndMirror, #confirmMirror').prop('disabled', true);
-        }
-    } else {
-        $(this).removeClass('is-valid').addClass('is-invalid');
-        $('#mirrorSizeHint').removeClass('text-muted').addClass('text-danger').text('Invalid IP address format');
-        // Disable buttons
-        $('#copySourceAndMirror, #confirmMirror').prop('disabled', true);
+byId('mirrorNetwork').addEventListener('input', function() {
+    const value = this.value.trim();
+    const netSize = parseInt(byId('netsize').value);
+    let error = '';
+    if (!IPV4_PATTERN.test(value)) {
+        error = 'Invalid IP address format';
+    } else if (ip2int(get_network(value, netSize)) !== ip2int(value)) {
+        error = 'Network must be aligned to /' + netSize + ' boundary';
     }
+
+    const isEmpty = value === '';
+    this.classList.toggle('is-valid', !isEmpty && !error);
+    this.classList.toggle('is-invalid', !isEmpty && error !== '');
+    byId('copySourceAndMirror').disabled = isEmpty || error !== '';
+    byId('confirmMirror').disabled = isEmpty || error !== '';
+    const hint = byId('mirrorSizeHint');
+    hint.classList.toggle('text-danger', !isEmpty && error !== '');
+    hint.classList.toggle('text-muted', isEmpty || !error);
+    hint.textContent = (!isEmpty && error) || mirrorHint();
 })
 
-$('#color_palette div').on('click', function() {
+function mirrorHint() {
+    return 'Enter the base network for the mirror (must use same CIDR size as original - /' + byId('netsize').value + ')';
+}
+
+onMatching(byId('color_palette'), 'click', '[id^="palette_picker_"]', function() {
     // We don't really NEED to convert this to hex, but it's really low overhead to do the
     // conversion here and saves us space in the export/save
-    inflightColor = rgba2hex($(this).css('background-color'))
+    inflightColor = rgba2hex(getComputedStyle(this).backgroundColor)
 })
 
-$('#calcbody').on('click', '.row_address, .row_ip, .row_cidr, .row_mask, .row_range, .row_usable, .row_hosts, .note, input', function(event) {
+onMatching(byId('calcbody'), 'click', '.row_address, .row_ip, .row_cidr, .row_mask, .row_range, .row_usable, .row_hosts, .note', function(event) {
     // Don't apply color if clicking on a link
-    if ($(event.target).is('a') || $(event.target).closest('a').length) {
-        return;
-    }
+    if (event.target.closest('a') || inflightColor === 'NONE') { return; }
 
-    if (inflightColor !== 'NONE') {
-        mutate_subnet_map('color', this.dataset.subnet, '', inflightColor)
-        // We could re-render here, but there is really no point, keep performant and just change the background color now
-        //renderTable();
-        $(this).closest('tr').css('background-color', inflightColor)
-        forgetRow(this.closest('tr'))
-        updateBrowserHistory();
-    }
+    const row = this.closest('tr');
+    mutate_subnet_map('color', row.querySelector('.row_address').dataset.subnet, '', inflightColor)
+    // Only the background changes, so there is no need to render the table
+    row.style.backgroundColor = inflightColor;
+    forgetRow(row)
+    updateBrowserHistory();
 })
 
-$('#btn_go').on('click', function() {
-    $('#input_form').removeClass('was-validated');
-    $('#input_form').validate();
-    if ($('#input_form').valid()) {
-        $('#input_form')[0].classList.add('was-validated');
+byId('btn_go').addEventListener('click', function() {
+    byId('input_form').classList.remove('was-validated');
+    if (validateForm()) {
+        byId('input_form').classList.add('was-validated');
         reset();
         // Update browser history after creating new network
         updateBrowserHistory();
@@ -242,35 +267,39 @@ $('#btn_go').on('click', function() {
 })
 
 for (const mode of ['Standard', 'AZURE', 'AWS', 'OCI']) {
-    $('#dropdown_' + mode.toLowerCase()).click(function() {
+    byId('dropdown_' + mode.toLowerCase()).addEventListener('click', function() {
         previousOperatingMode = operatingMode;
         operatingMode = mode;
 
         if(!switchMode(operatingMode)) {
             operatingMode = previousOperatingMode;
-            $('#dropdown_'+ operatingMode.toLowerCase()).addClass('active');
+            byId('dropdown_' + operatingMode.toLowerCase()).classList.add('active');
         }
     });
 }
 
-$('#importBtn').on('click', function() {
-    importConfig(JSON.parse($('#importExportArea').val()))
+byId('importBtn').addEventListener('click', function() {
+    try {
+        importConfig(JSON.parse(byId('importExportArea').value))
+    } catch (error) {
+        console.error('Import failed:', error);
+        show_warning_modal('<div>That is not a design exported from this calculator, so nothing was imported.</div>');
+    }
 })
 
-$('#bottom_nav #colors_word_open').on('click', function() {
-    $('#bottom_nav #color_palette').removeClass('d-none');
-    $('#bottom_nav #colors_word_close').removeClass('d-none');
-    $('#bottom_nav #colors_word_open').addClass('d-none');
-})
+function setPaletteOpen(open) {
+    byId('color_palette').classList.toggle('d-none', !open);
+    byId('colors_word_close').classList.toggle('d-none', !open);
+    byId('colors_word_open').classList.toggle('d-none', open);
+}
 
-$('#bottom_nav #colors_word_close').on('click', function() {
-    $('#bottom_nav #color_palette').addClass('d-none');
-    $('#bottom_nav #colors_word_close').addClass('d-none');
-    $('#bottom_nav #colors_word_open').removeClass('d-none');
+byId('colors_word_open').addEventListener('click', () => setPaletteOpen(true));
+byId('colors_word_close').addEventListener('click', function() {
+    setPaletteOpen(false);
     inflightColor = 'NONE'
 })
 
-$('#color_palette #reset_colors').on('click', function() {
+byId('reset_colors').addEventListener('click', function() {
     // Remove all color properties from the subnet map
     function removeColors(tree) {
         for (let key in tree) {
@@ -291,51 +320,40 @@ $('#color_palette #reset_colors').on('click', function() {
     updateBrowserHistory();
 
     // Provide feedback
-    $(this).find('span').text('Reset!');
+    this.querySelector('span').textContent = 'Reset!';
     setTimeout(() => {
-        $(this).find('span').text('Reset');
+        this.querySelector('span').textContent = 'Reset';
     }, FEEDBACK_DURATION_MS);
 })
 
-$('#bottom_nav #copy_url').on('click', function() {
-    // TODO: Provide a warning here if the URL is longer than 2000 characters, probably using a modal.
-    let url = window.location.origin + getConfigUrl()
-    navigator.clipboard.writeText(url);
-    $('#bottom_nav #copy_url span').text('Copied!')
-    // Swap the text back after 3sec
-    setTimeout(function(){
-        $('#bottom_nav #copy_url span').text('Copy Shareable URL')
-    }, 2000)
-})
-
-$('#btn_import_export').on('click', function() {
-    $('#importExportArea').val(JSON.stringify(exportConfig(false), null, 2))
+byId('btn_import_export').addEventListener('click', function() {
+    byId('importExportArea').value = JSON.stringify(exportConfig(false), null, 2)
 })
 
 // Toggle additional columns visibility
-$('#toggleColumns').on('click', function() {
+byId('toggleColumns').addEventListener('click', function() {
     additionalColumnsVisible = !additionalColumnsVisible;
 
     if (additionalColumnsVisible) {
         // Show additional columns
-        $('.additional-column').show();
-        $(this).html('<i class="bi bi-table"></i> Hide Additional Columns');
+        document.querySelectorAll('.additional-column').forEach(cell => { cell.style.display = ''; });
+        this.innerHTML = '<i class="bi bi-table"></i> Hide Additional Columns';
         infoColumnCount = 9; // 5 original + 4 additional (IP, CIDR, Mask, Type)
         // Add class to body for print styles
-        $('body').addClass('show-additional-columns');
+        document.body.classList.add('show-additional-columns');
         // Add landscape print style
-        if (!$('#landscape-print-style').length) {
-            $('head').append('<style id="landscape-print-style">@page { size: landscape; }</style>');
+        if (!byId('landscape-print-style')) {
+            document.head.insertAdjacentHTML('beforeend', '<style id="landscape-print-style">@page { size: landscape; }</style>');
         }
     } else {
         // Hide additional columns
-        $('.additional-column').hide();
-        $(this).html('<i class="bi bi-table"></i> Show Additional Columns');
+        document.querySelectorAll('.additional-column').forEach(cell => { cell.style.display = 'none'; });
+        this.innerHTML = '<i class="bi bi-table"></i> Show Additional Columns';
         infoColumnCount = 5; // 5 original columns
         // Remove class from body
-        $('body').removeClass('show-additional-columns');
+        document.body.classList.remove('show-additional-columns');
         // Remove landscape print style
-        $('#landscape-print-style').remove();
+        byId('landscape-print-style')?.remove();
     }
 
     // Re-render the table to adjust colspan values properly
@@ -344,30 +362,33 @@ $('#toggleColumns').on('click', function() {
 
 // Toggle Split/Join columns visibility
 let splitJoinVisible = true;
-$('#toggleSplitJoin').on('click', function() {
+byId('toggleSplitJoin').addEventListener('click', function() {
     splitJoinVisible = !splitJoinVisible;
     // A class on the table also covers rows that are rendered later
-    $('#calc').toggleClass('split-join-hidden', !splitJoinVisible);
+    byId('calc').classList.toggle('split-join-hidden', !splitJoinVisible);
 
     if (splitJoinVisible) {
         // Show Split/Join columns
-        $('#splitHeader, #joinHeader').parent().show();
-        $(this).html('<i class="bi bi-arrows-expand"></i> Hide Split/Join');
+        byId('splitHeader').parentElement.style.display = '';
+        this.innerHTML = '<i class="bi bi-arrows-expand"></i> Hide Split/Join';
     } else {
         // Hide Split/Join columns
-        $('#splitHeader, #joinHeader').parent().hide();
-        $(this).html('<i class="bi bi-arrows-collapse"></i> Show Split/Join');
+        byId('splitHeader').parentElement.style.display = 'none';
+        this.innerHTML = '<i class="bi bi-arrows-collapse"></i> Show Split/Join';
     }
 })
 
+const tableRows = () => byId('calcbody').querySelectorAll('tr');
+const cellText = (row, selector) => row.querySelector(selector).textContent.trim();
+
 // Copy table to clipboard functionality
-$('#copyTable').on('click', function() {
+byId('copyTable').addEventListener('click', function() {
     // Get the parent network information
-    let networkInput = $('#network').val();
-    let netsize = $('#netsize').val();
+    let networkInput = byId('network').value;
+    let netsize = byId('netsize').value;
 
     // Check if there's actually a calculated network
-    if (!networkInput || !netsize || $('#calcbody tr').length === 0) {
+    if (!networkInput || !netsize || tableRows().length === 0) {
         show_warning_modal('<div class="alert alert-danger">No network to copy. Please calculate a network first.</div>');
         return;
     }
@@ -394,11 +415,11 @@ $('#copyTable').on('click', function() {
     tableData.push(headers.join('\t'));
 
     // Check if there's only one row and it matches the parent network
-    let rows = $('#calcbody tr');
+    let rows = tableRows();
     let singleRowIsParent = false;
 
     if (rows.length === 1) {
-        let singleSubnet = rows.first().find('.row_address').text().trim();
+        let singleSubnet = cellText(rows[0], '.row_address');
         if (singleSubnet === parentNetwork) {
             singleRowIsParent = true;
         }
@@ -431,133 +452,85 @@ $('#copyTable').on('click', function() {
     }
 
     // Add all subnet rows
-    $('#calcbody tr').each(function() {
-        let row = $(this);
+    for (const row of tableRows()) {
         let rowData = [];
 
         // Get subnet address
-        let subnetAddress = row.find('.row_address').text().trim();
+        let subnetAddress = cellText(row, '.row_address');
         rowData.push(subnetAddress);
 
         // Extract IP and CIDR from subnet address if additional columns aren't visible
         let [ip, cidr] = subnetAddress.split('/');
 
         // Always add ALL columns
-        rowData.push(row.find('.row_ip').text().trim() || ip); // IP
-        rowData.push(row.find('.row_cidr').text().trim() || '/' + cidr); // CIDR
-        rowData.push(row.find('.row_mask').text().trim() || cidr2mask(parseInt(cidr))); // Mask
+        rowData.push(cellText(row, '.row_ip') || ip); // IP
+        rowData.push(cellText(row, '.row_cidr') || '/' + cidr); // CIDR
+        rowData.push(cellText(row, '.row_mask') || cidr2mask(parseInt(cidr))); // Mask
 
         // Get type from the row or calculate it
-        let typeText = row.find('.row_type').text().trim();
+        let typeText = cellText(row, '.row_type');
         if (!typeText) {
             // Calculate if not visible
             typeText = addressTypeLabel(ip, parseInt(cidr));
         }
         rowData.push(typeText); // Type
 
-        rowData.push(row.find('.row_range').text().trim()); // Range
-        rowData.push(row.find('.row_usable').text().trim()); // Usable IPs
-        rowData.push(row.find('.row_hosts').text().trim()); // Hosts
+        rowData.push(cellText(row, '.row_range')); // Range
+        rowData.push(cellText(row, '.row_usable')); // Usable IPs
+        rowData.push(cellText(row, '.row_hosts')); // Hosts
 
         // Use existing note, or add "Parent Network" if this is the only row and matches parent
-        let note = row.find('.note input').val() || '';
+        let note = row.querySelector('.note input').value;
         if (singleRowIsParent && note === '') {
             note = 'Parent Network';
         }
         rowData.push(note);
 
         tableData.push(rowData.join('\t'));
-    });
-
-    // Copy to clipboard with both text and HTML formats
-    let textToCopy = tableData.join('\n');
-
-    // Also create HTML table format for Confluence
-    let htmlTable = generateHtmlTable(tableData);
-
-    // Try to use ClipboardItem API for multiple formats
-    if (navigator.clipboard && navigator.clipboard.write) {
-        try {
-            const clipboardItem = new ClipboardItem({
-                'text/plain': new Blob([textToCopy], { type: 'text/plain' }),
-                'text/html': new Blob([htmlTable], { type: 'text/html' })
-            });
-
-            navigator.clipboard.write([clipboardItem]).then(function() {
-                // Show success feedback
-                let btn = $('#copyTable');
-                let originalHtml = btn.html();
-                btn.html('<i class="bi bi-check2"></i> Copied!');
-                btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                setTimeout(function() {
-                    btn.html(originalHtml);
-                    btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                }, 2000);
-            }).catch(function(err) {
-                // Fallback to text-only copy
-                navigator.clipboard.writeText(textToCopy).then(function() {
-                    // Show success feedback
-                    let btn = $('#copyTable');
-                    let originalHtml = btn.html();
-                    btn.html('<i class="bi bi-check2"></i> Copied!');
-                    btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                    setTimeout(function() {
-                        btn.html(originalHtml);
-                        btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                    }, 2000);
-                }).catch(function(err2) {
-                    show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-                    console.error('Failed to copy: ', err2);
-                });
-            });
-        } catch (e) {
-            // Fallback to text-only copy if ClipboardItem is not supported
-            navigator.clipboard.writeText(textToCopy).then(function() {
-                // Show success feedback
-                let btn = $('#copyTable');
-                let originalHtml = btn.html();
-                btn.html('<i class="bi bi-check2"></i> Copied!');
-                btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                setTimeout(function() {
-                    btn.html(originalHtml);
-                    btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                }, 2000);
-            }).catch(function(err) {
-                show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-                console.error('Failed to copy: ', err);
-            });
-        }
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(textToCopy).then(function() {
-            // Show success feedback
-            let btn = $('#copyTable');
-            let originalHtml = btn.html();
-            btn.html('<i class="bi bi-check2"></i> Copied!');
-            btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-            setTimeout(function() {
-                btn.html(originalHtml);
-                btn.removeClass('btn-success').addClass('btn-outline-secondary');
-            }, 2000);
-        }).catch(function(err) {
-            show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-            console.error('Failed to copy: ', err);
-        });
-    } else {
-        // Fallback for browsers that don't support clipboard API
-        show_warning_modal('<div class="alert alert-warning">Your browser does not support clipboard access. Please use Ctrl+C/Cmd+C to copy.</div>');
     }
+
+    copyRows(tableData, this);
 })
 
+// Copies tab-separated rows as text and as an HTML table, for Excel and Confluence
+async function copyRows(tableData, button) {
+    if (!navigator.clipboard) {
+        show_warning_modal('<div class="alert alert-warning">Your browser does not support clipboard access. Please use Ctrl+C/Cmd+C to copy.</div>');
+        return;
+    }
+    const text = tableData.join('\n');
+    try {
+        try {
+            await navigator.clipboard.write([new ClipboardItem({
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+                'text/html': new Blob([generateHtmlTable(tableData)], { type: 'text/html' })
+            })]);
+        } catch {
+            await navigator.clipboard.writeText(text);
+        }
+    } catch (error) {
+        console.error('Failed to copy: ', error);
+        show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
+        return;
+    }
+
+    if (button.dataset.copied) { return; }
+    const { innerHTML, className } = button;
+    button.dataset.copied = 'true';
+    button.innerHTML = '<i class="bi bi-check2"></i> Copied!';
+    button.classList.replace('btn-outline-secondary', 'btn-success');
+    setTimeout(function() {
+        Object.assign(button, { innerHTML, className });
+        delete button.dataset.copied;
+    }, 2000);
+}
+
 // Copy Source and Mirror to clipboard functionality
-$('#copySourceAndMirror').on('click', function() {
+byId('copySourceAndMirror').addEventListener('click', function() {
     // Get labels and mirror network details from modal inputs
-    let sourceLabel = $('#sourceLabel').val().trim() || 'Blue';
-    let mirrorLabel = $('#mirrorLabel').val().trim() || 'Green';
-    let mirrorBase = $('#mirrorNetwork').val().trim();
+    let sourceLabel = byId('sourceLabel').value.trim() || 'Blue';
+    let mirrorLabel = byId('mirrorLabel').value.trim() || 'Green';
+    let mirrorBase = byId('mirrorNetwork').value.trim();
 
     if (!mirrorBase) {
         alert('Please enter a mirror network base address');
@@ -565,14 +538,13 @@ $('#copySourceAndMirror').on('click', function() {
     }
 
     // Validate IPv4 address format
-    let ipv4Regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-    if (!ipv4Regex.test(mirrorBase)) {
+    if (!IPV4_PATTERN.test(mirrorBase)) {
         alert('Please enter a valid IPv4 address (e.g., 10.200.0.0)');
         return;
     }
 
     // Get original network info for alignment check
-    let originalSize = parseInt($('#netsize').val());
+    let originalSize = parseInt(byId('netsize').value);
 
     // Check that mirror network is properly aligned
     let mirrorInt = ip2int(mirrorBase);
@@ -704,85 +676,12 @@ $('#copySourceAndMirror').on('click', function() {
         tableData.push(rowData.join('\t'));
     });
 
-    // Join all the data
-    let textData = tableData.join('\n');
-
-    // Also create HTML table format for Confluence
-    let htmlTableMirror = generateHtmlTable(tableData);
-
-    // Copy to clipboard with both text and HTML formats
-    let btn = $(this);
-    let originalHtml = btn.html();
-
-    if (navigator.clipboard && navigator.clipboard.write) {
-        try {
-            const clipboardItem = new ClipboardItem({
-                'text/plain': new Blob([textData], { type: 'text/plain' }),
-                'text/html': new Blob([htmlTableMirror], { type: 'text/html' })
-            });
-
-            navigator.clipboard.write([clipboardItem]).then(function() {
-                btn.html('<i class="bi bi-check2"></i> Copied!');
-                btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                // Reset button after 2 seconds
-                setTimeout(function() {
-                    btn.html(originalHtml);
-                    btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                }, 2000);
-            }).catch(function(err) {
-                // Fallback to text-only copy
-                navigator.clipboard.writeText(textData).then(function() {
-                    btn.html('<i class="bi bi-check2"></i> Copied!');
-                    btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                    setTimeout(function() {
-                        btn.html(originalHtml);
-                        btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                    }, 2000);
-                }).catch(function(err2) {
-                    show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-                    console.error('Failed to copy: ', err2);
-                });
-            });
-        } catch (e) {
-            // Fallback to text-only copy if ClipboardItem is not supported
-            navigator.clipboard.writeText(textData).then(function() {
-                btn.html('<i class="bi bi-check2"></i> Copied!');
-                btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-                setTimeout(function() {
-                    btn.html(originalHtml);
-                    btn.removeClass('btn-success').addClass('btn-outline-secondary');
-                }, 2000);
-            }).catch(function(err) {
-                show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-                console.error('Failed to copy: ', err);
-            });
-        }
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(textData).then(function() {
-            btn.html('<i class="bi bi-check2"></i> Copied!');
-            btn.removeClass('btn-outline-secondary').addClass('btn-success');
-
-            setTimeout(function() {
-                btn.html(originalHtml);
-                btn.removeClass('btn-success').addClass('btn-outline-secondary');
-            }, 2000);
-        }).catch(function(err) {
-            show_warning_modal('<div class="alert alert-danger">Failed to copy to clipboard. Please try again.</div>');
-            console.error('Failed to copy: ', err);
-        });
-    } else {
-        // Fallback for browsers that don't support clipboard access
-        show_warning_modal('<div class="alert alert-warning">Your browser does not support clipboard access. Please use Ctrl+C/Cmd+C to copy.</div>');
-    }
+    copyRows(tableData, this);
 });
 
-
 // Reorder lines in auto-allocation textarea
-$('#moveLineUp').on('click', function() {
-    const textarea = $('#subnetRequests')[0];
+byId('moveLineUp').addEventListener('click', function() {
+    const textarea = byId('subnetRequests');
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const text = textarea.value;
@@ -815,8 +714,8 @@ $('#moveLineUp').on('click', function() {
     }
 });
 
-$('#moveLineDown').on('click', function() {
-    const textarea = $('#subnetRequests')[0];
+byId('moveLineDown').addEventListener('click', function() {
+    const textarea = byId('subnetRequests');
     const start = textarea.selectionStart;
     const end = textarea.selectionEnd;
     const text = textarea.value;
@@ -850,39 +749,30 @@ $('#moveLineDown').on('click', function() {
 });
 
 // Generate Mirror functionality
-$('#generateMirror').on('click', function() {
+byId('generateMirror').addEventListener('click', function() {
     // Check if there's a network to mirror
-    let networkInput = $('#network').val();
-    let netsize = $('#netsize').val();
+    let networkInput = byId('network').value;
+    let netsize = byId('netsize').value;
 
-    if (!networkInput || !netsize || $('#calcbody tr').length === 0) {
+    if (!networkInput || !netsize || tableRows().length === 0) {
         show_warning_modal('<div class="alert alert-danger">No network to mirror. Please calculate a network first.</div>');
         return;
     }
 
     // Display source network info in modal
-    $('#sourceNetworkDisplay').text(networkInput + '/' + netsize);
-    $('#mirrorSizeHint').text('Enter the base network for the mirror (must use same CIDR size as original - /' + netsize + ')');
+    byId('sourceNetworkDisplay').textContent = networkInput + '/' + netsize;
 
     // Pre-fill the modal with a suggested mirror network
-    $('#mirrorNetwork').val(suggestMirrorNetwork(networkInput, parseInt(netsize)));
+    byId('mirrorNetwork').value = suggestMirrorNetwork(networkInput, parseInt(netsize));
 
-    // Reset validation state and trigger validation on pre-filled value
-    $('#mirrorNetwork').removeClass('is-valid is-invalid');
-
-    // Show the modal
-    let mirrorModal = new bootstrap.Modal(document.getElementById('mirrorModal'));
-    mirrorModal.show();
-
-    // Trigger validation after modal is shown
-    setTimeout(function() {
-        $('#mirrorNetwork').trigger('input');
-    }, 100);
+    openDialog('mirrorModal');
+    // Check the suggestion as if it had been typed
+    byId('mirrorNetwork').dispatchEvent(new Event('input'));
 });
 
 // Confirm mirror generation
-$('#confirmMirror').on('click', function() {
-    let mirrorBase = $('#mirrorNetwork').val().trim();
+byId('confirmMirror').addEventListener('click', function() {
+    let mirrorBase = byId('mirrorNetwork').value.trim();
 
     if (!mirrorBase) {
         alert('Please enter a mirror network base address');
@@ -890,15 +780,14 @@ $('#confirmMirror').on('click', function() {
     }
 
     // Validate IPv4 address format
-    let ipv4Regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-    if (!ipv4Regex.test(mirrorBase)) {
+    if (!IPV4_PATTERN.test(mirrorBase)) {
         alert('Please enter a valid IPv4 address (e.g., 10.200.0.0)');
         return;
     }
 
     // Get original network info
-    let originalNetwork = $('#network').val();
-    let originalSize = parseInt($('#netsize').val());
+    let originalNetwork = byId('network').value;
+    let originalSize = parseInt(byId('netsize').value);
 
     // Check that mirror network has same size available
     let mirrorInt = ip2int(mirrorBase);
@@ -914,8 +803,7 @@ $('#confirmMirror').on('click', function() {
     }
 
     // Close the modal
-    let mirrorModal = bootstrap.Modal.getInstance(document.getElementById('mirrorModal'));
-    mirrorModal.hide();
+    closeDialog('mirrorModal');
 
     // Generate the mirror allocation
     generateMirrorAllocation(mirrorBase, originalSize);
@@ -979,36 +867,35 @@ function generateMirrorData(sourceData, mirrorBase, mirrorLabel) {
 // Function to capture table data for later use
 function captureTableData() {
     let data = {
-        network: $('#network').val(),
-        netsize: $('#netsize').val(),
+        network: byId('network').value,
+        netsize: byId('netsize').value,
         rows: []
     };
 
-    $('#calcbody tr').each(function() {
-        let row = $(this);
-        let subnetAddress = row.find('.row_address').text().trim();
+    for (const row of tableRows()) {
+        let subnetAddress = cellText(row, '.row_address');
         if (subnetAddress) {
             data.rows.push({
                 subnet: subnetAddress,
-                ip: row.find('.row_ip').text().trim(),
-                cidr: row.find('.row_cidr').text().trim(),
-                mask: row.find('.row_mask').text().trim(),
-                type: row.find('.row_type').text().trim(),
-                range: row.find('.row_range').text().trim(),
-                usable: row.find('.row_usable').text().trim(),
-                hosts: row.find('.row_hosts').text().trim(),
-                note: row.find('.note input').val() || ''
+                ip: cellText(row, '.row_ip'),
+                cidr: cellText(row, '.row_cidr'),
+                mask: cellText(row, '.row_mask'),
+                type: cellText(row, '.row_type'),
+                range: cellText(row, '.row_range'),
+                usable: cellText(row, '.row_usable'),
+                hosts: cellText(row, '.row_hosts'),
+                note: row.querySelector('.note input').value
             });
         }
-    });
+    }
 
     return data;
 }
 
 // Moves the whole design to the mirror network. Notes and colors stay as they are.
 function generateMirrorAllocation(mirrorBase, netSize) {
-    $('#network').val(mirrorBase);
-    $('#netsize').val(netSize);
+    byId('network').value = mirrorBase;
+    byId('netsize').value = netSize;
     subnetMap = changeBaseNetwork(mirrorBase + '/' + netSize);
     renderTable(operatingMode);
     updateBrowserHistory();
@@ -1031,29 +918,16 @@ function suggestMirrorNetwork(network, netSize) {
 }
 
 // Keyboard navigation for notes field
-$('#calcbody').on('keydown', '.note input', function(e) {
-    let currentRow = $(this).closest('tr');
-    let allRows = $('#calcbody tr');
-    let currentIndex = allRows.index(currentRow);
-
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'Tab') {
-        e.preventDefault();
-
-        let nextIndex;
-        if (e.key === 'ArrowUp') {
-            nextIndex = currentIndex - 1;
-        } else { // ArrowDown or Tab
-            nextIndex = currentIndex + 1;
-        }
-
-        if (nextIndex >= 0 && nextIndex < allRows.length) {
-            let nextInput = allRows.eq(nextIndex).find('.note input');
-            if (nextInput.length) {
-                nextInput.focus();
-                // Select all text in the input for easy replacement
-                nextInput.select();
-            }
-        }
+onMatching(byId('calcbody'), 'keydown', '.note input', function(e) {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown' && e.key !== 'Tab') { return; }
+    e.preventDefault();
+    const row = this.closest('tr');
+    const next = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    const nextInput = next?.querySelector('.note input');
+    if (nextInput) {
+        nextInput.focus();
+        // Select all text in the input for easy replacement
+        nextInput.select();
     }
 })
 
@@ -1061,13 +935,13 @@ function reset() {
 
     set_usable_ips_title(operatingMode);
 
-    let cidrInput = $('#network').val() + '/' + $('#netsize').val()
-    let rootNetwork = get_network($('#network').val(), $('#netsize').val())
-    let rootCidr = rootNetwork + '/' + $('#netsize').val()
+    let cidrInput = byId('network').value + '/' + byId('netsize').value
+    let rootNetwork = get_network(byId('network').value, byId('netsize').value)
+    let rootCidr = rootNetwork + '/' + byId('netsize').value
     if (cidrInput !== rootCidr) {
-        show_warning_modal('<div>Your network input is not on a network boundary for this network size. It has been automatically changed:</div><div class="font-monospace pt-2">' + $('#network').val() + ' -> ' + rootNetwork + '</div>')
-        $('#network').val(rootNetwork)
-        cidrInput = $('#network').val() + '/' + $('#netsize').val()
+        show_warning_modal('<div>Your network input is not on a network boundary for this network size. It has been automatically changed:</div><div class="font-monospace pt-2">' + byId('network').value + ' -> ' + rootNetwork + '</div>')
+        byId('network').value = rootNetwork
+        cidrInput = byId('network').value + '/' + byId('netsize').value
     }
     if (Object.keys(subnetMap).length > 0) {
         // This page already has data imported, so lets see if we can just change the range
@@ -1089,7 +963,7 @@ function reset() {
         // This is a fresh page load with no existing data
         subnetMap[rootCidr] = {}
     }
-    maxNetSize = parseInt($('#netsize').val())
+    maxNetSize = parseInt(byId('netsize').value)
     renderTable(operatingMode);
 }
 
@@ -1107,7 +981,7 @@ function isMatchingSize(subnet1, subnet2) {
     return subnet1.split('/')[1] === subnet2.split('/')[1];
 }
 
-$('#calcbody').on('click', 'td.split,td.join', function(event) {
+onMatching(byId('calcbody'), 'click', 'td.split,td.join', function(event) {
     // HTML DOM Data elements! Yay! See the `data-*` attributes of the HTML tags
     mutate_subnet_map(this.dataset.mutateVerb, this.dataset.subnet, '')
     renderTable(operatingMode);
@@ -1116,11 +990,11 @@ $('#calcbody').on('click', 'td.split,td.join', function(event) {
     updateBrowserHistory();
 })
 
-$('#calcbody').on('input', 'td.note input', function() {
+onMatching(byId('calcbody'), 'input', 'td.note input', function() {
     forgetRow(this.closest('tr'))
 })
 
-$('#calcbody').on('keyup', 'td.note input', function(event) {
+onMatching(byId('calcbody'), 'keyup', 'td.note input', function(event) {
     // HTML DOM Data elements! Yay! See the `data-*` attributes of the HTML tags
     let delay = FEEDBACK_DURATION_MS;
     clearTimeout(noteTimeout);
@@ -1130,7 +1004,7 @@ $('#calcbody').on('keyup', 'td.note input', function(event) {
     }, delay, this);
 })
 
-$('#calcbody').on('focusout', 'td.note input', function(event) {
+onMatching(byId('calcbody'), 'focusout', 'td.note input', function(event) {
     // HTML DOM Data elements! Yay! See the `data-*` attributes of the HTML tags
     clearTimeout(noteTimeout);
     mutate_subnet_map('note', this.dataset.subnet, '', this.value)
@@ -1327,7 +1201,7 @@ function rowHtml({ network, netSize, colspan, note, notesWidth, color, joins }, 
     let additionalDisplay = additionalColumnsVisible ? '' : ' style="display: none;"'
     let newRow =
         '<tr id="' + rowId + '"' + styleTag + rowClass + '  aria-label="' + rowCIDR + '">' +
-        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' subnetHeader" class="row_address"><a href="https://cidr.xyz/#' + encodeURIComponent(rowCIDR) + '" target="_blank" class="text-decoration-underline" data-bs-toggle="tooltip" data-bs-placement="top" title="Look up on cidr.xyz">' + rowCIDR + '</a></td>' +
+        '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' subnetHeader" class="row_address"><a href="https://cidr.xyz/#' + encodeURIComponent(rowCIDR) + '" target="_blank" class="text-decoration-underline" data-tooltip="Look up on cidr.xyz">' + rowCIDR + '</a></td>' +
         '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' ipHeader" class="row_ip additional-column"' + additionalDisplay + '>' + network + '</td>' +
         '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' cidrHeader" class="row_cidr additional-column"' + additionalDisplay + '>/' + netSize + '</td>' +
         '<td data-subnet="' + rowCIDR + '" aria-labelledby="' + rowId + ' maskHeader" class="row_mask additional-column"' + additionalDisplay + '>' + subnetMask + '</td>' +
@@ -1672,38 +1546,13 @@ function switchMode(operatingMode) {
             renderTable(operatingMode);
             set_usable_ips_title(operatingMode);
 
-            $('#netsize').attr('pattern', netsizePatterns[operatingMode]);
-            $('#input_form').removeClass('was-validated');
-            $('#input_form').rules('remove', 'netsize');
+            byId('netsize').setAttribute('pattern', netsizePatterns[operatingMode]);
+            byId('input_form').classList.remove('was-validated');
 
-            switch (operatingMode) {
-                case 'AWS':
-                    var validate_error_message = 'AWS Mode - Smallest size is /' + minSubnetSizes[operatingMode]
-                    break;
-                case 'AZURE':
-                    var validate_error_message = 'Azure Mode - Smallest size is /' + minSubnetSizes[operatingMode]
-                    break;
-                case 'OCI':
-                    var validate_error_message = 'OCI Mode - Smallest size is /' + minSubnetSizes[operatingMode]
-                    break;
-                default:
-                    var validate_error_message = 'Smallest size is /' + minSubnetSizes[operatingMode]
-                    break;
-            }
-
-
-            // Modify jquery validation rule
-            $('#input_form #netsize').rules('add', {
-                required: true,
-                pattern: netsizePatterns[operatingMode],
-                messages: {
-                    required: 'Please enter a network size',
-                    pattern: validate_error_message
-                }
-            });
             // Remove active class from all buttons if needed
-            $('#dropdown_standard, #dropdown_azure, #dropdown_aws, #dropdown_oci').removeClass('active');
-            $('#dropdown_' + operatingMode.toLowerCase()).addClass('active');
+            for (const mode of Object.keys(minSubnetSizes)) {
+                byId('dropdown_' + mode.toLowerCase()).classList.toggle('active', mode === operatingMode);
+            }
             isSwitched = true;
         } else {
             switch (operatingMode) {
@@ -1756,99 +1605,31 @@ function validateSubnetSizes(subnetMap, minSubnetSize) {
 function set_usable_ips_title(operatingMode) {
     switch (operatingMode) {
         case 'AWS':
-            $('#useableHeader').html('Usable IPs (<a href="https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html#subnet-sizing-ipv4" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" title="AWS reserves 5 addresses in each subnet for platform use.<br/>Click to navigate to the AWS documentation.">AWS</a>)')
+            byId('useableHeader').innerHTML = 'Usable IPs (<a href="https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html#subnet-sizing-ipv4" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-tooltip="AWS reserves 5 addresses in each subnet for platform use. Click to navigate to the AWS documentation.">AWS</a>)'
             break;
         case 'AZURE':
-            $('#useableHeader').html('Usable IPs (<a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" title="Azure reserves 5 addresses in each subnet for platform use.<br/>Click to navigate to the Azure documentation.">Azure</a>)')
+            byId('useableHeader').innerHTML = 'Usable IPs (<a href="https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-tooltip="Azure reserves 5 addresses in each subnet for platform use. Click to navigate to the Azure documentation.">Azure</a>)'
             break;
         case 'OCI':
-            $('#useableHeader').html('Usable IPs (<a href="https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" title="OCI reserves 3 addresses in each subnet for platform use.<br/>Click to navigate to the OCI documentation.">OCI</a>)')
+            byId('useableHeader').innerHTML = 'Usable IPs (<a href="https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet" target="_blank" rel="noopener noreferrer" class="cloud-mode-link" data-tooltip="OCI reserves 3 addresses in each subnet for platform use. Click to navigate to the OCI documentation.">OCI</a>)'
             break;
         default:
-            $('#useableHeader').html('Usable IPs')
+            byId('useableHeader').innerHTML = 'Usable IPs'
             break;
     }
-    // Table rows are covered by the handler set up on page load
-    $('[data-bs-toggle="tooltip"]').not('#calcbody *').tooltip()
 }
 
 function show_warning_modal(message) {
-    var notifyModal = new bootstrap.Modal(document.getElementById('notifyModal'), {});
-    $('#notifyModal .modal-body').html(message)
-    notifyModal.show()
+    byId('notifyModalDescription').innerHTML = message;
+    openDialog('notifyModal');
 }
 
-$( document ).ready(function() {
-
-    // The only rule needed from jQuery Validation's 22 KB additional-methods.js
-    $.validator.addMethod('pattern', function(value, element, pattern) {
-        return this.optional(element) || new RegExp('^(?:' + pattern + ')$').test(value);
-    }, 'Invalid format.');
-
-    // One tooltip handler for every row, so rendering does not have to set up each row's link
-    new bootstrap.Tooltip(document.getElementById('calcbody'), { selector: '[data-bs-toggle="tooltip"]' });
-
-    // Initialize the jQuery Validation on the form
-    var validator = $('#input_form').validate({
-        onfocusout: function (element) {
-            $(element).valid();
-        },
-        rules: {
-            network: {
-                required: true,
-                pattern: '^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$'
-            },
-            netsize: {
-                required: true,
-                pattern: '^([0-9]|[12][0-9]|3[0-2])$'
-            }
-        },
-        messages: {
-            network: {
-                required: 'Please enter a network',
-                pattern: 'Must be a valid IPv4 Address'
-            },
-            netsize: {
-                required: 'Please enter a network size',
-                pattern: 'Smallest size is /32'
-            }
-        },
-        errorPlacement: function(error, element) {
-            //console.log(error);
-            //console.log(element);
-            if (error[0].innerHTML !== '') {
-                //console.log('Error Placement - Text')
-                if (!element.data('errorIsVisible')) {
-                    bootstrap.Tooltip.getInstance(element).setContent({'.tooltip-inner': error[0].innerHTML})
-                    element.tooltip('show');
-                    element.data('errorIsVisible', true)
-                }
-            } else {
-                //console.log('Error Placement - Empty')
-                //console.log(element);
-                if (element.data('errorIsVisible')) {
-                    element.tooltip('hide');
-                    element.data('errorIsVisible', false)
-                }
-
-            }
-            //console.log(element);
-        },
-        // This success function appears to be required as errorPlacement() does not fire without the success function
-        // being defined.
-        success: function(label, element) { },
-        // When the form is valid, add the 'was-validated' class
-        submitHandler: function(form) {
-            form.classList.add('was-validated');
-            form.submit(); // Submit the form
-        }
-    });
-
-    let autoConfigResult = processConfigUrl();
-    if (!autoConfigResult) {
-        reset();
-        // Only set initial state if we didn't process a config URL (processConfigUrl sets it)
-        window.history.replaceState(exportConfig(false), '', window.location.pathname);
+document.addEventListener('DOMContentLoaded', function() {
+    const isShareLink = new URLSearchParams(window.location.search).has('c');
+    reset();
+    window.history.replaceState(exportConfig(false), '', window.location.pathname);
+    if (isShareLink) {
+        show_warning_modal('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');
     }
 });
 
@@ -1875,22 +1656,8 @@ function exportConfig(isMinified = true) {
     }
 }
 
-function getConfigUrl() {
-    // Deep Copy
-    let defaultExport = JSON.parse(JSON.stringify(exportConfig(true)));
-    renameKey(defaultExport, 'config_version', 'v')
-    renameKey(defaultExport, 'base_network', 'b')
-    if (defaultExport.hasOwnProperty('operating_mode')) {
-        renameKey(defaultExport, 'operating_mode', 'm')
-    }
-    renameKey(defaultExport, 'subnets', 's')
-    //console.log(JSON.stringify(defaultExport))
-    return '/index.html?c=' + urlVersion + LZString.compressToEncodedURIComponent(JSON.stringify(defaultExport))
-}
-
 function updateBrowserHistory() {
-    // Store state in browser history without changing the URL (keeps URLs clean)
-    // The ugly compressed URL is only used when explicitly sharing via "Copy Shareable URL"
+    // Store state in browser history without changing the URL
     const currentState = exportConfig(false);
 
     // Only push state if it's actually different from the current state
@@ -1910,51 +1677,8 @@ window.addEventListener('popstate', function(event) {
         // Restore the state from history
         importConfig(event.state);
         renderTable(operatingMode);
-    } else {
-        // If no state, try to process the URL
-        processConfigUrl();
     }
 });
-
-function processConfigUrl() {
-    const params = new Proxy(new URLSearchParams(window.location.search), {
-        get: (searchParams, prop) => searchParams.get(prop),
-    });
-    if (params['c'] !== null) {
-        // First character is the version of the URL string, in case the mechanism of encoding changes
-        let urlVersion = params['c'].substring(0, 1)
-        let urlData = params['c'].substring(1)
-        let urlConfig = JSON.parse(LZString.decompressFromEncodedURIComponent(params['c'].substring(1)))
-        renameKey(urlConfig, 'v', 'config_version')
-        if (urlConfig.hasOwnProperty('m')) {
-            renameKey(urlConfig, 'm', 'operating_mode')
-        }
-        renameKey(urlConfig, 's', 'subnets')
-        if (urlConfig['config_version'] === '1') {
-            // Version 1 Configs used full subnet strings as keys and just shortned the _note->_n and _color->_c keys
-            expandKeys(urlConfig['subnets'])
-        } else if (urlConfig['config_version'] === '2') {
-            // Version 2 Configs uses the Nth Position representation for subnet keys and requires the base_network
-            // option. It also uses n/c for note/color
-            if (urlConfig.hasOwnProperty('b')) {
-                renameKey(urlConfig, 'b', 'base_network')
-            }
-            let expandedSubnetMap = {};
-            expandSubnetMap(expandedSubnetMap, urlConfig['subnets'], urlConfig['base_network'])
-            urlConfig['subnets'] = expandedSubnetMap
-        }
-        importConfig(urlConfig)
-
-        // Clean up the URL after processing the shared link
-        // This removes the ugly compressed parameter while keeping the state in history
-        if (window.history.replaceState) {
-            const cleanUrl = window.location.pathname;
-            window.history.replaceState(exportConfig(false), '', cleanUrl);
-        }
-
-        return true
-    }
-}
 
 function minifySubnetMap(minifiedMap, referenceMap, baseNetwork) {
     for (let subnet in referenceMap) {
@@ -1994,47 +1718,17 @@ function expandSubnetMap(expandedMap, miniMap, baseNetwork) {
     }
 }
 
-// For Config Version 1 Backwards Compatibility
-function expandKeys(subnetTree) {
-    for (let mapKey in subnetTree) {
-        if (mapKey.startsWith('_')) {
-            continue;
-        }
-        if (has_network_sub_keys(subnetTree[mapKey])) {
-            expandKeys(subnetTree[mapKey])
-        } else {
-            if (subnetTree[mapKey].hasOwnProperty('_n')) {
-                renameKey(subnetTree[mapKey], '_n', '_note')
-            }
-            if (subnetTree[mapKey].hasOwnProperty('_c')) {
-                renameKey(subnetTree[mapKey], '_c', '_color')
-            }
-
-        }
-    }
-}
-
-function renameKey(obj, oldKey, newKey) {
-    if (oldKey !== newKey) {
-    Object.defineProperty(obj, newKey,
-        Object.getOwnPropertyDescriptor(obj, oldKey));
-        delete obj[oldKey];
-    }
-}
-
-function importConfig(text) {
-    if (text['config_version'] === '1') {
-        var [subnetNet, subnetSize] = Object.keys(text['subnets'])[0].split('/')
-    } else if (text['config_version'] === '2') {
-        var [subnetNet, subnetSize] = text['base_network'].split('/')
-    }
-    $('#network').val(subnetNet)
-    $('#netsize').val(subnetSize)
+function importConfig(config) {
+    // Version 1 exports have no base_network, but their only top-level subnet is the same thing
+    const baseNetwork = config['config_version'] === '1' ? Object.keys(config['subnets'])[0] : config['base_network'];
+    const [subnetNet, subnetSize] = baseNetwork.split('/')
+    const subnets = sortIPCIDRs(config['subnets']);
+    byId('network').value = subnetNet
+    byId('netsize').value = subnetSize
     maxNetSize = subnetSize
-    subnetMap = sortIPCIDRs(text['subnets']);
-    operatingMode = text['operating_mode'] || 'Standard'
+    subnetMap = subnets;
+    operatingMode = config['operating_mode'] || 'Standard'
     switchMode(operatingMode);
-
 }
 
 // True when sortIPCIDRs() would return an identical tree, which is the usual case after a split or join
@@ -2236,14 +1930,14 @@ function parseSubnetRequests(requestText, sortOrder = 'preserve') {
     return requests;
 }
 
-$('#btn_auto_allocate').on('click', function() {
-    const baseNetwork = $('#network').val();
-    const baseNetSize = parseInt($('#netsize').val());
-    const reserveSpaceText = $('#reserveSpace').val();
-    const futureSubnetText = $('#futureSubnetSize').val();
-    const subnetRequestsText = $('#subnetRequests').val();
-    const sortOrder = $('#sortOrder').val();
-    const alignLargeOnly = $('#alignLargeOnly').is(':checked');
+byId('btn_auto_allocate').addEventListener('click', function() {
+    const baseNetwork = byId('network').value;
+    const baseNetSize = parseInt(byId('netsize').value);
+    const reserveSpaceText = byId('reserveSpace').value;
+    const futureSubnetText = byId('futureSubnetSize').value;
+    const subnetRequestsText = byId('subnetRequests').value;
+    const sortOrder = byId('sortOrder').value;
+    const alignLargeOnly = byId('alignLargeOnly').checked;
 
     // Parse and validate inputs
     const paddingSize = parseSubnetSize(reserveSpaceText);
@@ -2251,12 +1945,12 @@ $('#btn_auto_allocate').on('click', function() {
 
     // Check for validation errors
     if (paddingSize === 'invalid') {
-        $('#allocation_results').html('<div class="alert alert-danger">Invalid padding size. Use empty, 0, /0, or /9 through /32</div>');
+        byId('allocation_results').innerHTML = '<div class="alert alert-danger">Invalid padding size. Use empty, 0, /0, or /9 through /32</div>';
         return;
     }
 
     if (alignToSize === 'invalid') {
-        $('#allocation_results').html('<div class="alert alert-danger">Invalid alignment size. Use empty, 0, /0, or /9 through /32</div>');
+        byId('allocation_results').innerHTML = '<div class="alert alert-danger">Invalid alignment size. Use empty, 0, /0, or /9 through /32</div>';
         return;
     }
 
@@ -2269,20 +1963,20 @@ $('#btn_auto_allocate').on('click', function() {
             errorHtml += `<li>${escapeHtml(error)}</li>`;
         }
         errorHtml += '</ul></div>';
-        $('#allocation_results').html(errorHtml);
+        byId('allocation_results').innerHTML = errorHtml;
         return;
     }
 
     if (subnetRequests.length === 0) {
-        $('#allocation_results').html('<div class="alert alert-warning">Please enter subnet requirements</div>');
+        byId('allocation_results').innerHTML = '<div class="alert alert-warning">Please enter subnet requirements</div>';
         return;
     }
 
-    if (!$('#input_form').valid()) {
+    if (!validateForm()) {
         show_warning_modal('<div>Please correct the errors in the form!</div>');
         return;
     }
-    $('#input_form')[0].classList.add('was-validated');
+    byId('input_form').classList.add('was-validated');
 
     // Start from an empty base network
     subnetMap = {};
@@ -2419,15 +2113,15 @@ $('#btn_auto_allocate').on('click', function() {
             resultsHtml += '</ul></div>';
         }
 
-        $('#allocation_results').html(resultsHtml);
+        byId('allocation_results').innerHTML = resultsHtml;
         updateBrowserHistory();
     } catch (error) {
         console.error('Auto-allocation error:', error);
-        $('#allocation_results').html('<div class="alert alert-danger">An error occurred during allocation: ' + error.message + '</div>');
+        byId('allocation_results').innerHTML = '<div class="alert alert-danger">An error occurred during allocation: ' + error.message + '</div>';
     }
 });
 
-$('#btn_validate_alignment').on('click', function() {
+byId('btn_validate_alignment').addEventListener('click', function() {
     // Validate existing subnets for alignment issues
     const issues = [];
     const warnings = [];
@@ -2436,8 +2130,8 @@ $('#btn_validate_alignment').on('click', function() {
     let totalUnused = 0;
 
     // Get base network info
-    const baseNetwork = $('#network').val();
-    const baseNetSize = parseInt($('#netsize').val());
+    const baseNetwork = byId('network').value;
+    const baseNetSize = parseInt(byId('netsize').value);
     const baseNetworkAddr = get_network(baseNetwork, baseNetSize);
     const baseNetworkInt = ip2int(baseNetworkAddr);
     const baseTotalSize = Math.pow(2, 32 - baseNetSize);
@@ -2535,5 +2229,5 @@ $('#btn_validate_alignment').on('click', function() {
         }
     }
 
-    $('#allocation_results').html(resultsHtml);
+    byId('allocation_results').innerHTML = resultsHtml;
 });

@@ -89,8 +89,7 @@ for `VERIFY_BROWSER` (chromium, firefox or webkit; default chromium). No
 installed Google Chrome is needed. Install the engines with
 `npx playwright install chromium firefox webkit`; `doctor` fails naming any
 missing one. For a single drive, `VERIFY_BROWSER=webkit C drive ...`. It
-never presses "Copy Shareable URL" or "Copy table", because those write
-to the system clipboard.
+never presses "Copy Table", because that writes to the system clipboard.
 
 ## Evidence
 

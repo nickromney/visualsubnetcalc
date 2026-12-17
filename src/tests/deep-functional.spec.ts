@@ -1,11 +1,5 @@
 import { test, expect } from '@playwright/test';
 
-async function getClipboardText(page) {
-  return page.evaluate(async () => {
-    return await navigator.clipboard.readText();
-  });
-}
-
 test('Deep Functional Test', async ({ page }) => {
   // The goal of this test is to identify any weird interdependencies or issues that may arise
   //   from doing a variety of actions on one page load. It's meant to emulate a complex human
@@ -105,10 +99,6 @@ test('Deep Functional Test', async ({ page }) => {
   await expect(page.getByRole('row', { name: '172.26.160.0/19' })).toHaveCSS('background-color', 'rgb(136, 14, 79)');
   await expect(page.getByRole('row', { name: '172.26.192.0/19' })).toHaveCSS('background-color', 'rgb(46, 125, 50)');
   await expect(page.getByRole('row', { name: '172.26.224.0/19' })).toHaveCSS('background-color', 'rgb(46, 125, 50)');
-  // Check the Shareable URL
-  await page.getByText('Copy Shareable URL').click();
-  let clipboardUrl = await getClipboardText(page);
-  expect(clipboardUrl).toContain('/index.html?c=');
   // Check the Export
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Import / Export' }).click();
@@ -141,18 +131,12 @@ test('Deep Functional Test', async ({ page }) => {
   // Check AWS Mode Settings
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (AWS)')).toContainText('172.31.254.4 - 172.31.255.254');
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Hosts')).toContainText('507');
-  await page.getByText('Copy Shareable URL').click();
-  clipboardUrl = await getClipboardText(page);
-  expect(clipboardUrl).toContain('/index.html?c=');
   // Set to Azure Mode
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - Azure' }).click();
   // Check Azure Mode Settings
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (Azure)')).toContainText('172.31.254.4 - 172.31.255.254');
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Hosts')).toContainText('507');
-  await page.getByText('Copy Shareable URL').click();
-  clipboardUrl = await getClipboardText(page);
-  expect(clipboardUrl).toContain('/index.html?c=');
   // Import Default Reddit Config
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Import / Export' }).click();

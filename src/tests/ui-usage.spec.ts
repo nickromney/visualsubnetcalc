@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDesign } from './open-design';
 
 test('CIDR Input Typing', async ({ page }) => {
   await page.goto('/');
@@ -124,7 +125,7 @@ test('Color Palette', async ({ page }) => {
 });
 
 test('Test Default Colors', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0YCWTAVkwNYUC+ia3SMB590HIbEHDEAZikjRaVhJjjQAFnmIArPNEy1IQlpAB2PSP6MVyjYYAcJgJx6dhzCbQDelkDNtG7jCecj6Ipu6avPy6PgoiQA');
+  await openDesign(page, 'test-default-colors');
   await page.getByText('Change Colors »').click();
   // Set the top 10 rows to the default colors and check that they are correct
   await page.getByLabel('Color 1', { exact: true }).click();

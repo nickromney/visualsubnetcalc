@@ -12,9 +12,10 @@ Visual Subnet Calculator is a web-based tool for designing network layouts with 
 
 - **Static Site**: The application is entirely client-side (no backend server)
 - **Main Application**: `src/js/main.js` - Owns subnet calculation logic and UI interaction; `dist/js/main.js` is generated.
-- **Styling**: Bootstrap 5 with custom SCSS (`src/scss/custom.scss` compiled to `dist/css/bootstrap.min.css`)
+- **Styling**: `src/css/base.css` (the Bootstrap 5.3.8 rules this page uses, edited by hand) and `src/css/main.css` (the page's own styles and icons). No Sass.
+- **Dialogs, menu, panels, tooltips**: `src/js/ui.js`, plain DOM code driven by `data-bs-*` attributes. No jQuery or Bootstrap JavaScript.
 - **HTML Entry**: `dist/index.html` - Single page application
-- **State Management**: Uses URL parameters for sharing designs (compressed with lz-string)
+- **State Management**: Browser history holds each step. Designs are saved and shared as JSON through Import / Export. There are no share URLs.
 
 ### Operating Modes
 
@@ -36,8 +37,8 @@ To prove a change in the served page, run `make verify` (or `make verify-dry-run
 ```bash
 # Run from the repository root, where package.json lives.
 nvm use                    # Use Node.js version 20 (if using nvm)
-npm install               # Install declared local dependencies, including sass
-npm run build             # Compile SCSS to CSS and copy dependencies to dist/
+npm install               # Install test tools and the local server; the page itself has no dependencies
+npm run build             # Copy src/ to dist/
 ```
 
 ### Development Server
@@ -71,28 +72,16 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 ├── src/                     # SOURCE FILES - EDIT THESE
 │   ├── index.html           # Main application HTML source
 │   ├── js/
-│   │   └── main.js         # Core application logic SOURCE
-│   ├── scss/
-│   │   └── custom.scss      # Custom Bootstrap styling
+│   │   ├── main.js         # Core application logic SOURCE
+│   │   └── ui.js           # Dialogs, menu, panels, tooltips
+│   ├── css/
+│   │   ├── base.css        # Bootstrap rules in use
+│   │   └── main.css        # Page styles and icons
 │   └── tests/               # Playwright test specs
-└── dist/                    # PRODUCTION BUILD - DO NOT EDIT DIRECTLY
-    ├── index.html          # Copied from src/index.html
-    ├── js/
-    │   ├── main.js        # Copied from src/js/main.js
-    │   └── lz-string.min.js # URL compression library
-    └── css/
-        └── bootstrap.min.css # Compiled from src/scss/custom.scss
+└── dist/                    # PRODUCTION BUILD - DO NOT EDIT DIRECTLY (a copy of the site files in src/)
 ```
 
-**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. The `dist/` directory contains production files that are either:
-- Copied from `src/` (index.html, main.js)
-- Compiled from `src/` (bootstrap.min.css from custom.scss)
-- Copied from node_modules (lz-string.min.js)
-
-After making changes in `src/`:
-- For JS/HTML changes: Copy files to dist (`cp src/js/main.js dist/js/main.js`, `cp src/index.html dist/index.html`)
-- For SCSS changes: Run `npm run build` to compile CSS
-- The build process will handle copying necessary files
+**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. `npm run build` replaces `dist/` with a copy of the site files in `src/`. Run it after every change.
 
 ## Key Implementation Details
 
@@ -101,7 +90,6 @@ After making changes in `src/`:
 - Uses `subnetMap` object to track subnet hierarchy
 - Implements split/join operations with visual feedback
 - Handles subnet notes and color coding
-- URL sharing via compressed query parameters (v1 format)
 
 ### Testing Setup
 
@@ -112,14 +100,11 @@ After making changes in `src/`:
 
 ### Build Process
 
-1. SCSS compilation: `scss/custom.scss` → `dist/css/bootstrap.min.css`
-2. Dependency copying: `lz-string.min.js` → `dist/js/`
-3. All static assets served from `dist/` directory
+`npm run build` deletes `dist/` and copies the site files from `src/` into it. Nothing is compiled.
 
 ## Important Notes
 
 - The application runs entirely client-side with no server persistence
-- All state is managed through URL parameters for sharing
 - Clipboard features require HTTPS in development
 - Tests require the local secure server to be running
 
@@ -241,7 +226,7 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 ## Verify
 
 - Full local gate: `lefthook run pre-push --force` (after `lefthook install`). A plain manual run can select no files.
-- Build: `npm run build` from the repository root (SCSS to `dist/`).
+- Build: `npm run build` from the repository root (copies `src/` to `dist/`).
 - Tests: `npm test` from the repository root runs the Playwright Chromium and Firefox projects over HTTPS. It needs `npm run setup:certs` (requires mkcert) and installed browser engines. `npm run local-secure-start` serves `dist` on port 8443.
 - The hook sets `CI=true`, needs its own test server, and refuses an occupied port rather than killing that process.
 - For changes to provider prefix/reservation rules, split/join, allocation or mirroring, run the matching test in `src/tests`.

@@ -4,11 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Visual Subnet Calculator - Fork</title>
-    <link rel="stylesheet" href="css/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/base.css" />
     <link href="css/main.css" rel="stylesheet" />
     <meta
       name="description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then copy the table or export the design."
     />
     <meta name="robots" content="index, follow" />
 
@@ -18,7 +18,7 @@
     <meta property="og:title" content="Visual Subnet Calculator - Split/Join" />
     <meta
       property="og:description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then copy the table or export the design."
     />
     <meta
       property="og:image"
@@ -34,7 +34,7 @@
     />
     <meta
       name="twitter:description"
-      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then collaborate with others by sharing a custom link to your design."
+      content="Quickly and easily design network layouts. Split and join subnets, add notes and color, then copy the table or export the design."
     />
     <meta
       name="twitter:image"
@@ -140,8 +140,7 @@
       <div class="alert alert-primary alert-dismissible show mt-3" role="alert">
         <p class="mb-1">
           Quickly and easily design network layouts. Split and join subnets, add
-          notes and color, then collaborate with others by sharing a custom link
-          to your design.
+          notes and color, then copy the table or export the design.
         </p>
         <p class="mb-0">
           Enter the network you wish to subnet and use the Split/Join buttons on
@@ -163,11 +162,6 @@
           </div>
           <div>
             <input
-              data-bs-toggle="tooltip"
-              data-bs-placement="top"
-              data-bs-custom-class="custom-tooltip"
-              data-bs-title="Error"
-              data-bs-trigger="manual"
               name="network"
               id="network"
               type="text"
@@ -191,11 +185,6 @@
           </div>
           <div>
             <input
-              data-bs-toggle="tooltip"
-              data-bs-placement="top"
-              data-bs-custom-class="custom-tooltip"
-              data-bs-title="Error"
-              data-bs-trigger="manual"
               name="netsize"
               id="netsize"
               type="text"
@@ -217,7 +206,7 @@
             >
               Go
             </button>
-            <div class="dropdown d-inline">
+            <div class="dropdown d-inline-block">
               <button
                 class="btn btn-secondary dropdown-toggle"
                 type="button"
@@ -613,9 +602,6 @@
         >
           <span>&#171; Stop Changing Colors</span>
         </div>
-        <div class="d-inline-block align-top pt-1 ps-3" id="copy_url">
-          <span>Copy Shareable URL</span>
-        </div>
         <div class="d-inline-block align-top pt-1 ps-3" id="whats_new">
           <a
             title="Released 2025-05-19"
@@ -630,11 +616,11 @@
       </div>
 
       <!-- Mirror Network Modal -->
-      <div class="modal fade" id="mirrorModal" tabindex="-1" aria-hidden="true">
+      <dialog class="modal" id="mirrorModal" aria-labelledby="mirrorModalLabel">
         <div class="modal-dialog modal-md">
           <div class="modal-content">
             <div class="modal-header">
-              <h5 class="modal-title">Generate Mirror Network</h5>
+              <h5 class="modal-title" id="mirrorModalLabel">Generate Mirror Network</h5>
               <button
                 type="button"
                 class="btn-close"
@@ -711,15 +697,12 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div class="modal fade" id="notifyModal" tabindex="-1" aria-hidden="true">
+      <dialog class="modal" id="notifyModal" aria-labelledby="notifyModalLabel" aria-describedby="notifyModalDescription" role="alertdialog">
         <div class="modal-dialog modal-md">
           <div
             class="modal-content alert-warning"
-            role="alertdialog"
-            aria-labelledby="notifyModalLabel"
-            aria-describedby="notifyModalDescription"
           >
             <div class="modal-header border-bottom-0 pb-1">
               <h3 class="modal-title" id="notifyModalLabel">Warning!</h3>
@@ -735,20 +718,12 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="importExportModal"
-        tabindex="-1"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="importExportModal" aria-labelledby="importExportModalLabel" aria-describedby="importExportModalDescription">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div
             class="modal-content"
-            role="alertdialog"
-            aria-labelledby="importExportModalLabel"
-            aria-describedby="importExportModalDescription"
           >
             <div class="modal-header border-bottom-0 pb-1">
               <h3 class="modal-title" id="importExportModalLabel">
@@ -799,19 +774,13 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="faqModal"
-        tabindex="-1"
-        aria-labelledby="faqModalLabel"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="faqModal" aria-labelledby="faqModalLabel">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
-              <h3 class="modal-title" id="faqModalLabel">
+              <h3 class="modal-title" id="faqModalLabel" id="faqModalLabel">
                 FAQ - Visual Subnet Calculator
               </h3>
               <button
@@ -933,19 +902,13 @@
             </div>
           </div>
         </div>
-      </div>
+      </dialog>
 
-      <div
-        class="modal fade"
-        id="aboutModal"
-        tabindex="-1"
-        aria-labelledby="aboutModalLabel"
-        aria-hidden="true"
-      >
+      <dialog class="modal" id="aboutModal" aria-labelledby="aboutModalLabel">
         <div class="modal-dialog modal-xl modal-dialog-centered">
           <div class="modal-content">
             <div class="modal-header">
-              <h3 class="modal-title" id="aboutModalLabel">
+              <h3 class="modal-title" id="aboutModalLabel" id="aboutModalLabel">
                 About Visual Subnet Calculator
               </h3>
               <button
@@ -1171,7 +1134,7 @@
                         </li>
                         <li>
                           <strong>Export Options:</strong> Copy table to
-                          clipboard, share via URL, or print
+                          clipboard, export as JSON, or print
                         </li>
                         <li>
                           <strong>Cloud Modes:</strong> AWS, Azure, and OCI
@@ -1295,29 +1258,10 @@
             </div>
           </div>
         </div>
-      </div>
-      <script src="js/bootstrap.bundle.min.js"></script>
-      <script src="js/jquery.min.js"></script>
-      <script src="js/jquery.validate.min.js"></script>
-      <script src="js/lz-string.min.js"></script>
+      </dialog>
+      <script src="js/ui.js"></script>
       <script src="js/main.js"></script>
       <script>
-        // Handle chevron rotation for Auto-Allocation Helper
-        document
-          .getElementById("autoAllocationBody")
-          .addEventListener("shown.bs.collapse", function () {
-            document
-              .querySelector('[data-bs-target="#autoAllocationBody"] i')
-              .classList.replace("bi-chevron-right", "bi-chevron-down");
-          });
-        document
-          .getElementById("autoAllocationBody")
-          .addEventListener("hidden.bs.collapse", function () {
-            document
-              .querySelector('[data-bs-target="#autoAllocationBody"] i')
-              .classList.replace("bi-chevron-down", "bi-chevron-right");
-          });
-
         // Theme switcher functionality
         const htmlElement = document.documentElement;
         const lightButton = document.getElementById('theme_light');

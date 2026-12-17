@@ -1,17 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { importDesign } from './open-design';
 
-// Share links and imported JSON are written by other people. Nothing in them may run as HTML.
+// Imported designs are written by other people. Nothing in them may run as HTML.
 const PAYLOAD = '"><img src=x onerror="window.injected=true">';
-
-async function openShareLink(page, config) {
-  await page.goto('/');
-  const query = await page.evaluate(
-    // @ts-ignore global from lz-string
-    (c) => '?c=1' + LZString.compressToEncodedURIComponent(JSON.stringify(c)),
-    config,
-  );
-  await page.goto('/index.html' + query);
-}
 
 async function expectNoInjection(page) {
   await page.waitForTimeout(300);
@@ -21,22 +12,22 @@ async function expectNoInjection(page) {
 }
 
 test.describe('Untrusted input', () => {
-  test('a note in a share link is shown as text', async ({ page }) => {
-    await openShareLink(page, { v: '2', b: '10.0.0.0/16', s: { '0g': { n: PAYLOAD } } });
+  test('an imported note is shown as text', async ({ page }) => {
+    await importDesign(page, JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _note: PAYLOAD } } }));
     await expect(page.locator('#calcbody .note input')).toHaveValue(PAYLOAD);
     await expectNoInjection(page);
   });
 
   test('a color that is not hex is ignored', async ({ page }) => {
     for (const c of ['red' + PAYLOAD, '#ffffff;background-image:url(//example.invalid/x)']) {
-      await openShareLink(page, { v: '2', b: '10.0.0.0/16', s: { '0g': { c } } });
+      await importDesign(page, JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _color: c } } }));
       await expect(page.locator('#calcbody tr')).not.toHaveAttribute('style', /.*/);
       await expectNoInjection(page);
     }
   });
 
   test('a version 1 subnet key cannot add elements', async ({ page }) => {
-    await openShareLink(page, { v: '1', s: { ['10.0.0.0' + PAYLOAD + '/16']: {} } });
+    await importDesign(page, JSON.stringify({ config_version: '1', subnets: { ['10.0.0.0' + PAYLOAD + '/16']: {} } }));
     await expectNoInjection(page);
   });
 

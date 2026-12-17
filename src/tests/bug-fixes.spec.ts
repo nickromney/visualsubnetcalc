@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { openDesign } from './open-design';
 
 test('#22 - Broken Order/Render From URL Import', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9ABwIgDOUoGRkoaAnObAIYMAsK1IBAxg2gGwATcgF9EaAOxDqw0SFo8OaAlOCy6KmbICs7GhgWgYGDYhhoNatAdgwTsAMwWZie8w59d6GNZgs7MLQsxex9BEVNJEWcQcU80Fh9lcNhaIPQta3tjZPtzKM1EDHoODDcKT30GbJKAUyqAM2S0Ruk1Oo4YFtUXLpA+AHNk8UHW6LzWsR87R3yxT29WO0Col2sw6URI0bUy2E8EhiSNuTSM3mru9HHVaPtPPms0WyaZiZjHvybl7c1hIA');
+  await openDesign(page, '22-broken-order-render-from-url-import');
   await expect(page.getByLabel('10.0.0.0/15', { exact: true }).getByLabel('Network Address')).toContainText('10.0.0.0/15');
   await expect(page.getByLabel('10.2.0.0/15', { exact: true }).getByLabel('Network Address')).toContainText('10.2.0.0/15');
   await expect(page.getByLabel('10.4.0.0/15', { exact: true }).getByLabel('Network Address')).toContainText('10.4.0.0/15');

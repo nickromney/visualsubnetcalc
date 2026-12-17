@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDesign } from './open-design';
 
 async function getClipboardText(page) {
   return page.evaluate(async () => {
@@ -145,13 +146,13 @@ test('Note Splitting', async ({ page }) => {
 });
 
 test('Note Joining Same', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0B2qAKvQJakAEp9A9gFcANgBNuSAKbdRggA7COAYwCGAF0miAhCAC+iNI0igW0dl14CR4qTPmLVG7Xt2ugA');
+  await openDesign(page, 'note-joining-same');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByLabel('Note Split/Join')).toHaveValue('This should be duplicated!');
 });
 
 test('Note Joining Different', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0B2qAKvQJakAEp9A9gFcANgBNuSAKbdRggA7COAYwCGAF0miAhNwCCIAL6I0jSKBbR2XXgJHipM+YtUbt3AEKGD3oA');
+  await openDesign(page, 'note-joining-different');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByLabel('Note Split/Join')).toBeEmpty();
 });
@@ -168,13 +169,13 @@ test('Color Splitting', async ({ page }) => {
 });
 
 test('Color Joining Same', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0DGqAxAJxIBmhXXIAX0RpGkUC2gduvfgLkCgA');
+  await openDesign(page, 'color-joining-same');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgb(155, 246, 255)');
 });
 
 test('Color Joining Different', async ({ page }) => {
-  await page.goto('/index.html?c=1N4IgbiBcIEwgNCARlEBGADAOm7g9GgGwIgDOUoGA5hSBgBa0DGqAxAJxIBmhXXIAX0RpGkUC2isuAEz5JiAxQKA');
+  await openDesign(page, 'test');
   await page.getByLabel('/16 Join').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });

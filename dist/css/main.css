@@ -62,6 +62,78 @@
     font-style: italic;
 }
 
+/* Dialogs: the dialog element fills the window and scrolls, the box sits inside it */
+dialog.modal {
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+}
+
+dialog.modal[open] {
+    display: block;
+}
+
+dialog.modal::backdrop {
+    background-color: rgb(0 0 0 / .5);
+}
+
+body:has(dialog[open]) {
+    overflow: hidden;
+}
+
+.dropdown-menu {
+    top: 100%;
+    left: 0;
+    margin-top: 2px;
+}
+
+.tooltip {
+    position: absolute;
+    z-index: 1080;
+    max-width: 200px;
+    padding: .25rem .5rem;
+    border-radius: var(--bs-border-radius);
+    background-color: var(--bs-emphasis-color);
+    color: var(--bs-body-bg);
+    font-size: .875rem;
+    text-align: center;
+    pointer-events: none;
+}
+
+.tooltip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: calc(50% - .4rem);
+    border: .4rem solid transparent;
+    border-top-color: var(--bs-emphasis-color);
+}
+
+.tooltip-below::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--bs-emphasis-color);
+}
+
+.tooltip-error {
+    background-color: var(--bs-danger);
+    color: #fff;
+}
+
+.tooltip-error::after {
+    border-top-color: var(--bs-danger);
+}
+
+.tooltip-error.tooltip-below::after {
+    border-top-color: transparent;
+    border-bottom-color: var(--bs-danger);
+}
+
 #calc.split-join-hidden .split,
 #calc.split-join-hidden .join {
     display: none;
@@ -89,17 +161,6 @@
     border-bottom:1px var(--bs-success) dotted;
 }
 
-
-#copy_url {
-    cursor:pointer !important;
-    text-align: center;
-    width:11rem;
-}
-
-#copy_url span {
-    width:11rem;
-    text-align: center;
-}
 
 #color_palette {
     min-width: 0rem;
