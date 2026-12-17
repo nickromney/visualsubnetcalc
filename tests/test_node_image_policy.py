@@ -28,7 +28,7 @@ DOCKERIGNORE = ".gitignore\nLICENSE\nREADME.md\n"
 def dockerfile(node_from: str = f"FROM {NODE_FROM}", final_from: str = f"FROM {FINAL_FROM}") -> str:
     return (
         f"{node_from}\nARG REACT_APP_SERVICES_HOST=/services/m\nWORKDIR /app/src\n"
-        f"{SOURCE_COPY}\n{BOOTSTRAP_RUN}\nRUN npm install\n"
+        f"{SOURCE_COPY}\n{BOOTSTRAP_RUN}\nRUN npm ci\n"
         f"RUN npm run build\n{final_from}\n{STATIC_COPY}\nUSER nginx\n"
     )
 
@@ -56,6 +56,11 @@ class NodeImagePolicy(unittest.TestCase):
     def test_rejects_node_serving_stage(self):
         self.assertTrue(validate_dockerfile(dockerfile(final_from="FROM node:22.23.4-alpine3.24")))
 
+    def test_rejects_unpinned_nginx_and_npm_install(self):
+        for image in ("stable-alpine", "1.30.6-alpine3.24"):
+            self.assertTrue(validate_dockerfile(dockerfile(final_from=f"FROM nginxinc/nginx-unprivileged:{image}")))
+        self.assertTrue(validate_dockerfile(dockerfile().replace("RUN npm ci", "RUN npm install")))
+
     def test_comments_do_not_satisfy_copy_or_install_instructions(self):
         no_source_copy = dockerfile().replace(SOURCE_COPY, f"# {SOURCE_COPY}")
         self.assertTrue(validate_dockerfile(no_source_copy))
@@ -71,8 +76,8 @@ class NodeImagePolicy(unittest.TestCase):
 
     def test_npmrc_and_bootstrap_must_precede_install(self):
         late = dockerfile().replace(
-            f"{BOOTSTRAP_RUN}\nRUN npm install",
-            f"RUN npm install\n{BOOTSTRAP_RUN}",
+            f"{BOOTSTRAP_RUN}\nRUN npm ci",
+            f"RUN npm ci\n{BOOTSTRAP_RUN}",
         )
         self.assertTrue(validate_dockerfile(late))
 

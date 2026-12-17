@@ -9,7 +9,10 @@ NODE_FROM = (
     "node:22.23.4-alpine3.24@sha256:"
     "fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS build"
 )
-FINAL_FROM = "nginxinc/nginx-unprivileged:stable-alpine"
+FINAL_FROM = (
+    "nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:"
+    "f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03"
+)
 NPM_VERSION = "11.10.0"
 NPM_SRI = (
     "sha512-i8hE43iSIAMFuYVi8TxsEISdELM4fIza600aLjJ0ankGPLqd0oTPKMJqAcO/QWm307MbSlWGzJcNZ0lGMQgHPA=="
@@ -67,7 +70,7 @@ def validate_dockerfile(text: str) -> list[str]:
         ("WORKDIR", "/app/src"),
         ("COPY", ". /app"),
         ("RUN", "sh /app/scripts/install-pinned-npm.sh"),
-        ("RUN", "npm install"),
+        ("RUN", "npm ci"),
         ("RUN", "npm run build"),
     ]
     build_body = build[1:]
