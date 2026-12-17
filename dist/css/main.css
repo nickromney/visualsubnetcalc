@@ -180,6 +180,8 @@ body:has(dialog[open]) {
 
 #color_palette div {
     display:inline-block;
+    /* Without this, Reset lines up by its text and sits lower than the empty swatches */
+    vertical-align: top;
     height:2rem;
     cursor:pointer;
     white-space: nowrap;
@@ -190,9 +192,26 @@ body:has(dialog[open]) {
     border:1px solid;
 }
 
+/* A tick, so the picked swatch does not depend on seeing its colour */
+#color_palette div[aria-pressed='true']::after {
+    content: "\2713";
+    display: block;
+    line-height: calc(2rem - 2px);
+    text-align: center;
+    font-weight: 700;
+}
+
+@media screen {
+    .choosing-colour #calcbody tr.colour-target {
+        outline: 3px solid #0d6efd;
+        outline-offset: -3px;
+    }
+}
+
 #color_palette #reset_colors {
     padding: 0 0.5rem;
     border: 1px solid;
+    line-height: calc(2rem - 2px);
     background-color: #f8f9fa;
 }
 

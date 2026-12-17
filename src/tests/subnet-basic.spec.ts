@@ -94,10 +94,10 @@ test('Deep /32 Split', async ({ page }) => {
   await page.locator('td.split[data-subnet="10.0.176.0/31"]').click();
   await page.getByRole('textbox', { name: '10.0.176.0/32 Note' }).click();
   await page.getByRole('textbox', { name: '10.0.176.0/32 Note' }).fill('Test Text');
-  await page.getByText('Change Colors »').click();
+  await page.getByText('Change Colours »').click();
   await page.locator('#palette_picker_6').click();
   await page.getByLabel('10.0.176.0/32', { exact: true }).getByLabel('Hosts').click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   const networkAddress = page.getByRole('textbox', { name: 'Network Address' });
   await networkAddress.click();
   await networkAddress.fill('99.0.0.0');
@@ -159,10 +159,10 @@ test('Note Joining Different', async ({ page }) => {
 
 test('Color Splitting', async ({ page }) => {
   await page.goto('/');
-  await page.getByText('Change Colors »').click();
-  await page.getByLabel('Color 5').click();
+  await page.getByText('Change Colours »').click();
+  await page.getByLabel('Colour 5').click();
   await page.getByLabel('10.0.0.0/16', { exact: true }).getByLabel('Hosts').click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   await page.locator('td.split[data-subnet="10.0.0.0/16"]').click();
   await expect(page.getByRole('row', { name: '10.0.0.0/17' })).toHaveCSS('background-color', 'rgb(0, 96, 100)');
   await expect(page.getByRole('row', { name: '10.0.128.0/17' })).toHaveCSS('background-color', 'rgb(0, 96, 100)');

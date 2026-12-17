@@ -55,16 +55,16 @@ test('Deep Functional Test', async ({ page }) => {
   // Join a subnet
   await page.getByLabel('172.31.240.0/21 Join').click();
   // Change some colors and do some more splitting
-  await page.getByText('Change Colors »').click();
-  await page.getByLabel('Color 4').click();
+  await page.getByText('Change Colours »').click();
+  await page.getByLabel('Colour 4').click();
   await page.getByRole('cell', { name: '172.26.128.0/17 Usable IPs' }).click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   await page.getByRole('cell', { name: '172.26.128.0/17 Split' }).click();
   await page.getByRole('cell', { name: '172.26.192.0/18 Split' }).click();
-  await page.getByText('Change Colors »').click();
-  await page.getByLabel('Color 8').click();
+  await page.getByText('Change Colours »').click();
+  await page.getByLabel('Colour 8').click();
   await page.getByRole('cell', { name: '172.26.128.0/18 Usable IPs' }).click();
-  await page.getByText('« Stop Changing Colors').click();
+  await page.getByText('« Stop Changing Colours').click();
   // Make sure we're still not changing colors
   await page.getByRole('cell', { name: '172.26.128.0/18 Split' }).click();
   // Check a bunch of specific items

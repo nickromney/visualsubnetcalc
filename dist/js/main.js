@@ -73,6 +73,30 @@ let noteTimeout;
 let operatingMode = 'Standard'
 let previousOperatingMode = 'Standard'
 let inflightColor = 'NONE'
+
+// Names for the palette in main.css, shown on hover so that nobody has to tell the colours apart by eye
+const COLOUR_NAMES = {
+    // Light theme
+    '#ffadad': 'Red', '#ffd6a5': 'Orange', '#fdffb6': 'Yellow', '#caffbf': 'Green', '#9bf6ff': 'Cyan',
+    '#a0c4ff': 'Blue', '#bdb2ff': 'Purple', '#ffc6ff': 'Pink', '#e6e6e6': 'Light grey', '#ffffff': 'White',
+    // Dark theme
+    '#8b3a3a': 'Dark red', '#8b5a2b': 'Brown', '#8b7500': 'Gold', '#2e7d32': 'Dark green', '#006064': 'Teal',
+    '#1565c0': 'Dark blue', '#6a1b9a': 'Dark purple', '#880e4f': 'Magenta', '#424242': 'Dark grey', '#616161': 'Grey',
+}
+
+function colourName(hex) {
+    return COLOUR_NAMES[hex.toLowerCase()] || hex;
+}
+
+function nameSwatches() {
+    for (const swatch of document.querySelectorAll('[id^="palette_picker_"]')) {
+        const hex = rgba2hex(getComputedStyle(swatch).backgroundColor);
+        swatch.title = colourName(hex);
+        // The themes use different shades, so a picked swatch changes colour with the theme
+        if (swatch.getAttribute('aria-pressed') === 'true') { inflightColor = hex; }
+    }
+    showColouring();
+}
 let configVersion = '2'
 let focusedSubnetRow = null;
 
@@ -234,23 +258,73 @@ function mirrorHint() {
     return 'Enter the base network for the mirror (must use same CIDR size as original - /' + byId('netsize').value + ')';
 }
 
-onMatching(byId('color_palette'), 'click', '[id^="palette_picker_"]', function() {
-    // We don't really NEED to convert this to hex, but it's really low overhead to do the
-    // conversion here and saves us space in the export/save
-    inflightColor = rgba2hex(getComputedStyle(this).backgroundColor)
-})
+// Colouring works in either order. Click a row and then a swatch, and the swatch colours that row. Or pick
+// a swatch first, and every row clicked after it takes that colour.
+let colourTarget = null;
 
-onMatching(byId('calcbody'), 'click', '.row_address, .row_ip, .row_cidr, .row_mask, .row_range, .row_usable, .row_hosts, .note', function(event) {
-    // Don't apply color if clicking on a link
-    if (event.target.closest('a') || inflightColor === 'NONE') { return; }
-
-    const row = this.closest('tr');
-    mutate_subnet_map('color', row.querySelector('.row_address').dataset.subnet, '', inflightColor)
-    // Only the background changes, so there is no need to render the table
+function paintRow(row) {
+    mutate_subnet_map('color', row.querySelector('.row_address').dataset.subnet, '', inflightColor);
+    // Only the background and its name change, so there is no need to render the table
     row.style.backgroundColor = inflightColor;
-    forgetRow(row)
+    row.title = 'Colour: ' + colourName(inflightColor);
+    forgetRow(row);
     updateBrowserHistory();
-})
+}
+
+function setColourTarget(row) {
+    colourTarget?.classList.remove('colour-target');
+    colourTarget = row;
+    colourTarget?.classList.add('colour-target');
+}
+
+// Shows which swatch is picked, which row it applies to and what to do next
+function showColouring() {
+    const open = !document.getElementById('color_palette').classList.contains('d-none');
+    const picked = inflightColor !== 'NONE';
+    if (colourTarget && !colourTarget.isConnected) { setColourTarget(null); }
+    const subnet = colourTarget?.querySelector('.row_address').dataset.subnet;
+
+    for (const swatch of document.querySelectorAll('[id^="palette_picker_"]')) {
+        swatch.setAttribute('aria-pressed', String(picked && rgba2hex(getComputedStyle(swatch).backgroundColor) === inflightColor));
+    }
+    document.body.classList.toggle('choosing-colour', open);
+
+    const hint = document.getElementById('colour_hint');
+    hint.classList.toggle('d-none', !open);
+    if (picked && subnet) {
+        hint.textContent = `${subnet} is now ${colourName(inflightColor)}. Pick another colour, or click other rows to colour them too.`;
+    } else if (picked) {
+        hint.textContent = `${colourName(inflightColor)} picked. Click a row to colour it.`;
+    } else if (subnet) {
+        hint.textContent = `Pick a colour for ${subnet}, or click a different row.`;
+    } else {
+        hint.textContent = 'Pick a colour, then click a row.';
+    }
+}
+
+document.getElementById('color_palette').addEventListener('click', function(event) {
+    const swatch = event.target.closest('[id^="palette_picker_"]');
+    if (!swatch) { return; }
+    // Hex is the form that exports store
+    inflightColor = rgba2hex(getComputedStyle(swatch).backgroundColor);
+    if (colourTarget?.isConnected) { paintRow(colourTarget); }
+    showColouring();
+});
+
+document.getElementById('calcbody').addEventListener('click', function(event) {
+    // Links, Split and Join do their own thing
+    if (event.target.closest('a, .split, .join')) { return; }
+    const row = event.target.closest('tr');
+    if (!row) { return; }
+    if (inflightColor === 'NONE') {
+        setColourTarget(row);
+    } else {
+        // Now painting row by row, so the next swatch must not recolour this one
+        setColourTarget(null);
+        paintRow(row);
+    }
+    showColouring();
+});
 
 byId('btn_go').addEventListener('click', function() {
     byId('input_form').classList.remove('was-validated');
@@ -291,13 +365,12 @@ function setPaletteOpen(open) {
     byId('color_palette').classList.toggle('d-none', !open);
     byId('colors_word_close').classList.toggle('d-none', !open);
     byId('colors_word_open').classList.toggle('d-none', open);
+    if (!open) { inflightColor = 'NONE'; }
+    showColouring();
 }
 
 byId('colors_word_open').addEventListener('click', () => setPaletteOpen(true));
-byId('colors_word_close').addEventListener('click', function() {
-    setPaletteOpen(false);
-    inflightColor = 'NONE'
-})
+byId('colors_word_close').addEventListener('click', () => setPaletteOpen(false));
 
 byId('reset_colors').addEventListener('click', function() {
     // Remove all color properties from the subnet map
@@ -1182,7 +1255,7 @@ function rowHtml({ network, netSize, colspan, note, notesWidth, color, joins }, 
 
     let styleTag = ''
     if (color !== '') {
-        styleTag = ' style="background-color: ' + color + '"'
+        styleTag = ' style="background-color: ' + color + '" title="Colour: ' + escapeHtml(colourName(color)) + '"'
     }
 
     let rangeCol, usableCol;
@@ -1414,15 +1487,11 @@ function get_network_children(network, subnetTree) {
     return subnetList
 }
 
+// The note or color for a joined subnet. Blank rows have no say, so one colored half keeps its color.
+// Different values cancel out, because choosing between them would be a guess.
 function get_consolidated_property(subnetTree, property) {
-    let allValues = get_property_values(subnetTree, property)
-    // https://stackoverflow.com/questions/14832603/check-if-all-values-of-array-are-equal
-    let allValuesMatch = allValues.every( (val, i, arr) => val === arr[0] )
-    if (allValuesMatch) {
-        return allValues[0]
-    } else {
-        return ''
-    }
+    const values = new Set(get_property_values(subnetTree, property).filter(value => value !== ''))
+    return values.size === 1 ? [...values][0] : ''
 }
 
 function get_property_values(subnetTree, property) {
@@ -1517,7 +1586,7 @@ function mutate_subnet_map(verb, network, subnetTree, propValue = '') {
         }
     } else if (verb === 'join') {
         // Options:
-        //   [ Selected ] Keep note if all the notes are the same, blank them out if they differ. Most intuitive
+        //   [ Selected ] Keep the note if every note is the same or blank, blank it out if they differ. Most intuitive
         //   [ Possible ] Lose note data for all deleted subnets.
         //   [ Possible ] Keep note from first subnet in the join scope. Reasonable but I think rarely will the note be kept by the user
         //   [ Possible ] Concatenate all notes. Ugly and won't really be useful for more than two subnets being joined
@@ -1785,6 +1854,11 @@ function sortIPCIDRs(obj) {
 }
 
 const rgba2hex = (rgba) => `#${rgba.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+\.{0,1}\d*))?\)$/).slice(1).map((n, i) => (i === 3 ? Math.round(parseFloat(n) * 255) : parseFloat(n)).toString(16).padStart(2, '0').replace('NaN', '')).join('')}`
+
+// The two themes use different palettes
+nameSwatches();
+new MutationObserver(nameSwatches).observe(document.documentElement, { attributeFilter: ['data-bs-theme'] });
+
 
 // Auto-Allocation Functions
 function parseSubnetSize(input) {

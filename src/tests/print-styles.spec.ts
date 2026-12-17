@@ -213,3 +213,12 @@ test.describe("Print Styles", () => {
     expect(pdf.length).toBeGreaterThan(1000); // A valid PDF should be at least 1KB
   });
 });
+
+test("The URL footer shows in print but not on screen", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.locator(".print-footer");
+  await expect(footer).toContainText("URL: ");
+  await expect(footer).toBeHidden();
+  await page.emulateMedia({ media: "print" });
+  await expect(footer).toBeVisible();
+});

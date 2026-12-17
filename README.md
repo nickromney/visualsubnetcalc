@@ -4,10 +4,11 @@ Plan an IPv4 network by splitting and joining subnets on screen, then copy the t
 
 **Use it now: [visualsubnetcalculator.pages.dev](https://visualsubnetcalculator.pages.dev/)**. There is nothing to install and no account.
 
-![A 10.0.0.0/20 network in AWS mode, split into colored and labeled subnets](docs/images/screenshot.png)
+![A 10.0.0.0/20 network in AWS mode, split into coloured and labelled subnets](docs/images/screenshot.png)
 
 This is a fork of [ckabalan/visualsubnetcalc](https://github.com/ckabalan/visualsubnetcalc), which was inspired by
 [davidc/subnets](https://github.com/davidc/subnets). It is developed and hosted separately from both.
+See [what's new](CHANGELOG.md).
 
 ## What it does
 
@@ -22,7 +23,7 @@ This is a fork of [ckabalan/visualsubnetcalc](https://github.com/ckabalan/visual
 | Import and export | Saves the whole design as JSON text, and opens it again. |
 | Address types | Labels RFC 1918, RFC 6598 and RFC 2544 ranges. |
 
-The original project has split and join, cloud modes, notes, colors, share URLs and JSON import and export. This fork adds
+The original project has split and join, cloud modes, notes, colours, share URLs and JSON import and export. This fork adds
 auto-allocation, network analysis, mirroring, Copy Table, the IP, CIDR, Mask and Type columns, address type labels, a
 light and dark theme, and keyboard navigation. It does not have share URLs.
 
@@ -30,7 +31,7 @@ light and dark theme, and keyboard navigation. It does not have share URLs.
 
 1. Enter a network, such as `10.0.0.0` and `16`, and select **Go**. You can also paste `10.0.0.0/16` into the address box.
 2. Click a cell in the Split column to halve that subnet.
-3. Type in the Note column, or select **Change Colors** to color rows.
+3. Type in the Note column, or click a row, select **Change Colours** and pick a swatch. Hover over a swatch or a coloured row to see the colour's name.
 4. To save the design or send it to someone, open **Tools**, then **Import / Export**, and copy the JSON text.
 
 The cloud modes are also in the **Tools** menu.

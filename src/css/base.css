@@ -1712,9 +1712,10 @@ textarea.form-control.is-invalid {
   @page {
     margin: 0.75in;
   }
-  .print-footer {
-    display: none !important;
-  }
+}
+/* Only for printouts. It must stay outside the print block to apply on screen. */
+.print-footer {
+  display: none;
 }
 @media print {
   .print-footer {
