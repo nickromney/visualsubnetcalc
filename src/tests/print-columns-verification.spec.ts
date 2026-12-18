@@ -72,9 +72,9 @@ test.describe("Print Columns Verification", () => {
     expect(cells.split).toBe(false);
     expect(cells.join).toBe(false);
 
-    // Count total visible headers (should be 9: all including Usable IPs)
+    // Count total visible headers (should be 10: all including VLAN and Usable IPs)
     const visibleHeaders = await page.locator("#calc thead th:visible").count();
-    expect(visibleHeaders).toBe(9);
+    expect(visibleHeaders).toBe(10);
   });
 
   test("should show only essential columns in print without additional columns", async ({ page }) => {

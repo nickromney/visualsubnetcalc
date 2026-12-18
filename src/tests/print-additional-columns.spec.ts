@@ -161,8 +161,8 @@ test.describe("Print Styles with Additional Columns", () => {
 
     // Count visible columns in header - with additional columns toggled on
     const visibleHeaders = await page.locator("#calc thead th:visible").count();
-    // Should have: Subnet, IP, CIDR, Mask, Type, Range, Usable IPs, Hosts, Note (9 columns)
-    expect(visibleHeaders).toBe(9);
+    // Should have: Subnet, IP, CIDR, Mask, Type, VLAN, Range, Usable IPs, Hosts, Note (10 columns)
+    expect(visibleHeaders).toBe(10);
 
     // Verify all cells have borders in print
     const firstRow = page.locator("#calcbody tr").first();

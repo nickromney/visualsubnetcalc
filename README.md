@@ -25,7 +25,7 @@ See [what's new](CHANGELOG.md).
 | Address types | Labels RFC 1918, RFC 6598 and RFC 2544 ranges. |
 
 The original project has split and join, cloud modes, notes, colours, share URLs and JSON import and export. This fork adds
-auto-allocation, network analysis, mirroring, Copy Table, the IP, CIDR, Mask and Type columns, address type labels, a
+auto-allocation, network analysis, mirroring, Copy Table, the IP, CIDR, Mask, Type and VLAN columns, address type labels, a
 light and dark theme, and keyboard navigation. It does not have share URLs.
 
 ## Quick start
@@ -79,11 +79,17 @@ between subnets, or align them to a larger boundary.
 | Standard | `/32` | 2 (none in a `/31` or `/32`) | Network, broadcast |
 | [AWS](https://docs.aws.amazon.com/vpc/latest/userguide/subnet-sizing.html) | `/28` | 5 | Network, VPC router, DNS, future use, broadcast |
 | [Azure](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets) | `/29` | 5 | Network, default gateway, two for DNS, broadcast |
+| [GCP](https://cloud.google.com/vpc/docs/subnets#unusable-addresses-in-ipv4-subnet-ranges) | `/29` | 4 | Network, default gateway, future use, broadcast |
 | [OCI](https://docs.oracle.com/en-us/iaas/Content/Network/Concepts/overview.htm#Reserved__reserved_subnet) | `/30` | 3 | Network, default gateway, broadcast |
 
 ### Address types
 
 Select **Show Additional Columns** to see the Type column. Copy Table always includes it.
+
+### VLANs
+
+**Show Additional Columns** also shows a VLAN column. Type a VLAN ID from 1 to 4094 against a subnet. It is saved with
+the design, moves with Mirror, and is the last column of Copy Table.
 
 | Type | Range | Purpose |
 | --- | --- | --- |
@@ -93,10 +99,37 @@ Select **Show Additional Columns** to see the Type column. Copy Table always inc
 | Mixed | Blocks partly inside a range above, such as `10.0.0.0/7` | |
 | Public | Everything else | |
 
+### IPv6
+
+Open [`/ipv6`](https://visualsubnetcalculator.pages.dev/ipv6), or use the IPv4 / IPv6 switch in the banner. The banner
+is blue for IPv4 and green for IPv6. Type the network any way [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291) allows;
+the page shows it in the short form of [RFC 5952](https://www.rfc-editor.org/rfc/rfc5952).
+
+| Column | What it shows |
+| --- | --- |
+| Range of Addresses | The first and last address |
+| /64 Networks | How many `/64` networks fit. A subnet longer than `/64` is part of one. |
+| Addresses | The address count, exact up to 2^53 and as a power of two above that |
+| Expanded | The network address with all eight groups written in full |
+
+| Type | Range |
+| --- | --- |
+| Global | `2000::/3` |
+| Unique local ([RFC 4193](https://www.rfc-editor.org/rfc/rfc4193)) | `fc00::/7` |
+| Link-local | `fe80::/10` |
+| Multicast | `ff00::/8` |
+| Documentation | `2001:db8::/32`, `3fff::/20` |
+| 6to4, NAT64, IPv4-mapped, Loopback, Unspecified | `2002::/16`, `64:ff9b::/96`, `::ffff:0:0/96`, `::1`, `::` |
+| Mixed | Blocks partly inside a range above |
+| Reserved | Everything else |
+
+A design made on one page does not import on the other.
+
 ## Limitations
 
-- IPv4 only.
-- Special ranges other than those above, such as loopback and multicast, are labeled Public.
+- Cloud modes, the Auto-Allocation Helper and network analysis are IPv4 only.
+- The page does not check that a VLAN ID is used only once. Splitting a subnet gives both halves its VLAN.
+- IPv4 special ranges other than those above, such as loopback and multicast, are labeled Public.
 - Share links from the original project or from earlier versions of this fork do not open. Use Import / Export.
 
 ## Privacy
@@ -108,7 +141,7 @@ The page loads everything from the site itself, with no CDN or other third party
 
 ## Run it locally
 
-You need npm 11 or later and Node.js 24.22.1 (pinned in [`.node-version`](.node-version)) or another version that
+You need npm 11 or later and Node.js 26.15.1 (pinned in [`.node-version`](.node-version) and, for mise, [`mise.toml`](mise.toml)) or another version that
 `package.json` allows. Run every command from the
 repository root.
 
@@ -137,16 +170,29 @@ Then open <https://localhost:8443>.
 ## Development
 
 ```text
-src/ ─► npm run build (copies files) ─► dist/ ─► Cloudflare Pages
+src/ ─► npm run build (copies files, compiles TypeScript) ─► dist/ ─► Cloudflare Pages
 ```
 
-The page has no runtime dependencies. The npm packages are only for tests; the local server is `scripts/serve.mjs`, which uses only Node. `src/css/base.css` is a
+The page has no runtime dependencies. The npm packages are the TypeScript compiler and the test runner; the local server is `scripts/serve.mjs`, which uses only Node. `src/css/base.css` is a
 cut-down copy of Bootstrap's stylesheet, so a Bootstrap class that the page has not used before needs its rules added there.
 
-Edit files in `src/`, never in `dist/`. All the application logic is in [`src/js/main.js`](src/js/main.js).
+Edit files in `src/`, never in `dist/`. The application is strict TypeScript in [`src/ts`](src/ts):
+
+| File | What it holds |
+| --- | --- |
+| [`net/family.ts`](src/ts/net/family.ts) | What the page needs from an address family |
+| [`net/ipv4.ts`](src/ts/net/ipv4.ts), [`net/ipv6.ts`](src/ts/net/ipv6.ts) | The maths: IPv4 on numbers, IPv6 on `bigint` |
+| [`design.ts`](src/ts/design.ts) | The subnet tree: split, join, sort, import and export |
+| [`allocate.ts`](src/ts/allocate.ts) | Auto-allocation and network analysis |
+| [`table.ts`](src/ts/table.ts) | Drawing the table |
+| [`main.ts`](src/ts/main.ts), [`ui.ts`](src/ts/ui.ts) | The form, dialogs, colours, Mirror, copying and history |
+
+`dist/ipv6.html` is not in `src/`. The build writes it from `index.html`; the differences are listed in
+[`scripts/build.mjs`](scripts/build.mjs).
 
 | Command | What it checks |
 | --- | --- |
+| `npm run typecheck` | The TypeScript types, without building |
 | `make test` | Playwright tests in Chromium and Firefox |
 | `make test-chromium` | The same tests in Chromium only |
 | `make proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |

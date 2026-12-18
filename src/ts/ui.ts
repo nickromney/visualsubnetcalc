@@ -1,38 +1,39 @@
 // The page's interactive parts: dialogs, the Tools menu, collapsing panels and tooltips.
 // The data-bs-* attribute names and the CSS class names come from Bootstrap.
 
-const byId = id => document.getElementById(id);
+import { byId, closestTo } from './dom.js';
 
-function openDialog(id) {
-    const dialog = byId(id);
-    if (!dialog.open) { dialog.showModal(); }
+export function openDialog(id: string): void {
+    const dialog = byId(id, HTMLDialogElement);
+    if (!dialog.open) dialog.showModal();
     dialog.classList.add('show');
 }
 
-function closeDialog(id) {
-    byId(id).close();
+export function closeDialog(id: string): void {
+    byId(id, HTMLDialogElement).close();
 }
 
 for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('close', () => dialog.classList.remove('show'));
     // The dialog element fills the window, so a click on the element itself is outside the box
     dialog.addEventListener('mousedown', event => {
-        if (event.target !== dialog) { return; }
+        if (event.target !== dialog) return;
         event.preventDefault(); // keeps focus on the button that opened the dialog
         dialog.close();
     });
 }
 
-function setMenuOpen(toggle, open) {
-    toggle.nextElementSibling.classList.toggle('show', open);
-    toggle.setAttribute('aria-expanded', open);
+function setMenuOpen(toggle: HTMLElement, open: boolean): void {
+    toggle.nextElementSibling?.classList.toggle('show', open);
+    toggle.setAttribute('aria-expanded', String(open));
 }
 
-function setPanelOpen(panel, open) {
+function setPanelOpen(panel: HTMLElement, open: boolean): void {
     panel.classList.toggle('show', open);
     const toggle = document.querySelector(`[data-bs-toggle="collapse"][data-bs-target="#${panel.id}"]`);
+    if (!toggle) return;
     toggle.classList.toggle('collapsed', !open);
-    toggle.setAttribute('aria-expanded', open);
+    toggle.setAttribute('aria-expanded', String(open));
     const chevron = toggle.querySelector('i');
     if (chevron) {
         chevron.classList.toggle('bi-chevron-right', !open);
@@ -41,35 +42,36 @@ function setPanelOpen(panel, open) {
 }
 
 document.addEventListener('click', event => {
-    const menuToggle = event.target.closest('[data-bs-toggle="dropdown"]');
-    for (const toggle of document.querySelectorAll('[data-bs-toggle="dropdown"]')) {
+    const menuToggle = closestTo(event, '[data-bs-toggle="dropdown"]');
+    for (const toggle of document.querySelectorAll<HTMLElement>('[data-bs-toggle="dropdown"]')) {
         setMenuOpen(toggle, toggle === menuToggle && toggle.getAttribute('aria-expanded') !== 'true');
     }
 
-    if (event.target.closest('a[href="#"]')) { event.preventDefault(); }
+    if (closestTo(event, 'a[href="#"]')) event.preventDefault();
 
-    const dialogToggle = event.target.closest('[data-bs-toggle="modal"]');
-    if (dialogToggle) { openDialog(dialogToggle.dataset.bsTarget.slice(1)); }
+    const dialogTarget = closestTo(event, '[data-bs-toggle="modal"]')?.dataset['bsTarget'];
+    if (dialogTarget) openDialog(dialogTarget.slice(1));
 
-    const panelToggle = event.target.closest('[data-bs-toggle="collapse"]');
-    if (panelToggle) {
-        const panel = document.querySelector(panelToggle.dataset.bsTarget);
+    const panelTarget = closestTo(event, '[data-bs-toggle="collapse"]')?.dataset['bsTarget'];
+    const panel = panelTarget ? document.querySelector<HTMLElement>(panelTarget) : null;
+    if (panel) {
         const open = !panel.classList.contains('show');
-        if (open && panel.dataset.bsParent) {
-            document.querySelectorAll(`${panel.dataset.bsParent} .collapse.show`).forEach(other => setPanelOpen(other, false));
+        const group = panel.dataset['bsParent'];
+        if (open && group) {
+            document.querySelectorAll<HTMLElement>(`${group} .collapse.show`).forEach(other => setPanelOpen(other, false));
         }
         setPanelOpen(panel, open);
     }
 
-    const dismiss = event.target.closest('[data-bs-dismiss]');
-    if (dismiss?.dataset.bsDismiss === 'modal') { dismiss.closest('dialog').close(); }
-    if (dismiss?.dataset.bsDismiss === 'alert') { dismiss.closest('.alert').remove(); }
+    const dismiss = closestTo(event, '[data-bs-dismiss]');
+    if (dismiss?.dataset['bsDismiss'] === 'modal') dismiss.closest('dialog')?.close();
+    if (dismiss?.dataset['bsDismiss'] === 'alert') dismiss.closest('.alert')?.remove();
 });
 
 document.addEventListener('keydown', event => {
-    const menu = event.target.closest('.dropdown');
-    if (!menu) { return; }
-    const toggle = menu.querySelector('[data-bs-toggle="dropdown"]');
+    const menu = closestTo(event, '.dropdown');
+    const toggle = menu?.querySelector<HTMLElement>('[data-bs-toggle="dropdown"]');
+    if (!menu || !toggle) return;
     if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
         setMenuOpen(toggle, false);
         toggle.focus();
@@ -77,17 +79,18 @@ document.addEventListener('keydown', event => {
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
         setMenuOpen(toggle, true);
-        const items = [...menu.querySelectorAll('.dropdown-item')];
+        // Items the IPv6 page hides cannot take focus, so leave them out
+        const items = [...menu.querySelectorAll<HTMLElement>('.dropdown-item')].filter(item => item.offsetParent !== null);
         const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next = items.indexOf(document.activeElement) + step;
-        items[Math.min(Math.max(next, 0), items.length - 1)].focus();
+        const next = items.findIndex(item => item === document.activeElement) + step;
+        items[Math.min(Math.max(next, 0), items.length - 1)]?.focus();
     }
 });
 
-const tooltips = new Map();
+const tooltips = new Map<HTMLElement, HTMLElement>();
 let tooltipCount = 0;
 
-function showTooltip(target, text, className = '') {
+export function showTooltip(target: HTMLElement, text: string, className = ''): void {
     hideTooltip(target);
     const tip = document.createElement('div');
     tip.className = `tooltip ${className}`;
@@ -107,21 +110,22 @@ function showTooltip(target, text, className = '') {
     tip.style.left = `${scrollX + Math.max(4, Math.min(left, document.documentElement.clientWidth - tip.offsetWidth - 4))}px`;
 }
 
-function hideTooltip(target) {
+export function hideTooltip(target: HTMLElement): void {
     tooltips.get(target)?.remove();
     tooltips.delete(target);
     target.removeAttribute('aria-describedby');
 }
 
 // Elements with a data-tooltip attribute show it on hover and keyboard focus
-let hintTarget = null;
-function showHintFor(element) {
-    const target = element?.closest?.('[data-tooltip]') ?? null;
-    if (target === hintTarget) { return; }
-    if (hintTarget) { hideTooltip(hintTarget); }
+let hintTarget: HTMLElement | null = null;
+
+function showHintFor(event: Event | null): void {
+    const target = event ? closestTo(event, '[data-tooltip]') : null;
+    if (target === hintTarget) return;
+    if (hintTarget) hideTooltip(hintTarget);
     hintTarget = target;
-    if (target) { showTooltip(target, target.dataset.tooltip); }
+    if (target) showTooltip(target, target.dataset['tooltip'] ?? '');
 }
-document.addEventListener('mouseover', event => showHintFor(event.target));
-document.addEventListener('focusin', event => showHintFor(event.target));
+document.addEventListener('mouseover', showHintFor);
+document.addEventListener('focusin', showHintFor);
 document.documentElement.addEventListener('mouseleave', () => showHintFor(null));

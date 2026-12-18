@@ -53,8 +53,10 @@ export function serve(folder, { port = 8080, cert, key } = {}) {
     const file = fileFor(root, request.url);
     if (!file) return send(400, TYPES['.txt'], 'Bad request');
     try {
-      const body = await readFile(file);
-      send(200, TYPES[extname(file)] ?? 'application/octet-stream', body);
+      // Cloudflare Pages serves ipv6.html at /ipv6, so a path with no extension tries .html too.
+      const page = extname(file) === '' ? `${file}.html` : file;
+      const body = await readFile(page);
+      send(200, TYPES[extname(page)] ?? 'application/octet-stream', body);
     } catch {
       // Cloudflare Pages shows 404.html for a missing page, so do the same here.
       send(404, TYPES['.html'], await readFile(join(root, '404.html')).catch(() => 'Not found'));

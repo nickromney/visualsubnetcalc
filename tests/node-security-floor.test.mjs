@@ -10,17 +10,17 @@ const engines = {
 };
 
 test('fixed supported lines pass; vulnerable, unsupported and prerelease versions fail', () => {
-  for (const version of ['22.23.4', '24.22.1', '26.12.1', '24.23.0']) assert.equal(supported(version), true);
-  for (const version of ['22.23.3', '24.19.0', '24.22.0', '26.12.0', '20.20.2', '24.22.1-rc.1', '24.022.1']) {
+  for (const version of ['22.24.0', '24.24.0', '26.15.0', '26.15.1']) assert.equal(supported(version), true);
+  for (const version of ['22.23.5', '24.23.0', '26.14.0', '26.13.1', '20.20.2', '26.15.1-rc.1', '26.015.1']) {
     assert.equal(supported(version), false);
   }
 });
 
 test('selector, active runtime, and each manifest and lock must satisfy the policy', () => {
-  assert.deepEqual(validate({ selected: '24.22.1', active: '22.23.4', engines }), []);
-  assert.notDeepEqual(validate({ selected: '24.19.0', active: '24.22.1', engines }), []);
-  assert.notDeepEqual(validate({ selected: '24.22.1', active: '24.19.0', engines }), []);
+  assert.deepEqual(validate({ selected: '26.15.1', active: '22.24.0', engines }), []);
+  assert.notDeepEqual(validate({ selected: '26.14.0', active: '26.15.1', engines }), []);
+  assert.notDeepEqual(validate({ selected: '26.15.1', active: '26.14.0', engines }), []);
   for (const name of Object.keys(engines)) {
-    assert.notDeepEqual(validate({ selected: '24.22.1', active: '24.22.1', engines: { ...engines, [name]: '>=22.23.4' } }), []);
+    assert.notDeepEqual(validate({ selected: '26.15.1', active: '26.15.1', engines: { ...engines, [name]: '>=22.24.0' } }), []);
   }
 });

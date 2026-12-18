@@ -1,11 +1,237 @@
 // Prints conformance vectors computed by the verified model in subnet.dfy as JSON.
 // Regenerate with:  npm run proofs:vectors   (dafny run --target js formal/vectors.dfy)
-// src/tests/formal-conformance.spec.ts checks the real src/js/main.js against them.
+// src/tests/formal-conformance.spec.ts checks the real src/ts/net/ipv4.ts and ipv6.ts against them.
 
 include "subnet.dfy"
+include "ipv6.dfy"
+
+// IPv6 vectors from the model in ipv6.dfy. Addresses are printed as decimal text, because JSON
+// numbers cannot hold 128 bits, and as the text the model says RFC 5952 requires.
+module Ipv6Vectors {
+  import S = Subnet
+  import opened Ipv6
+
+  function Next(x: nat): nat { (x * 1664525 + 1013904223) % S.TWO32 }
+
+  // A 128-bit value from four steps of the generator.
+  method Rand128(seed: nat) returns (n: nat, next: nat)
+  {
+    var a := Next(seed);
+    var b := Next(a);
+    var c := Next(b);
+    var d := Next(c);
+    n := ((a * S.TWO32 + b) * S.TWO32 + c) * S.TWO32 + d;
+    next := d;
+  }
+
+  method PrintDec(n: nat) { print "\"", n, "\""; }
+
+  method PrintGroups(gs: seq<nat>, padded: bool)
+  {
+    var i := 0;
+    while i < |gs|
+    {
+      if i > 0 { print ":"; }
+      var h := NatToHex(gs[i]);
+      if padded {
+        var pad := |h|;
+        while pad < 4 { print "0"; pad := pad + 1; }
+      }
+      print h;
+      i := i + 1;
+    }
+  }
+
+  // The RFC 5952 text of an address, from the model's Compress.
+  method PrintText(n: nat)
+  {
+    print "\"";
+    match Compress(ToGroups(n, 8)) {
+      case Full(gs) => PrintGroups(gs, false);
+      case Short(h, tl) => PrintGroups(h, false); print "::"; PrintGroups(tl, false);
+    }
+    print "\"";
+  }
+
+  method PrintKind(k: Kind)
+  {
+    match k
+    case Unspecified => print "\"Unspecified\"";
+    case Loopback => print "\"Loopback\"";
+    case Ipv4Mapped => print "\"IPv4-mapped\"";
+    case Nat64 => print "\"NAT64\"";
+    case Benchmarking => print "\"Benchmarking\"";
+    case Documentation => print "\"Documentation\"";
+    case SixToFour => print "\"6to4\"";
+    case UniqueLocal => print "\"Unique local\"";
+    case LinkLocal => print "\"Link-local\"";
+    case Multicast => print "\"Multicast\"";
+    case Global => print "\"Global\"";
+    case Reserved => print "\"Reserved\"";
+    case Mixed => print "\"Mixed\"";
+  }
+
+  method PrintType(net: nat, len: PrefixLen, first: bool)
+  {
+    if !first { print ", "; }
+    print "["; PrintText(net); print ", ", len, ", "; PrintKind(Classify(Ranges, net, len)); print "]";
+  }
+
+  method PrintAll()
+  {
+    var seed: nat := 20261218;
+    // The lemmas about address types assume every range starts on its own boundary. Check it here.
+    expect forall j :: 0 <= j < |Ranges| ==> Ranges[j].start % BlockSize(Ranges[j].len) == 0, "a range is not aligned";
+
+    // 1. text: [address, RFC 5952 text, expanded text], for every pattern of zero and non-zero groups
+    print "\"ipv6_text\": [";
+    var p := 0;
+    while p < 256
+    {
+      var gs: seq<nat> := [];
+      var k := 0;
+      var bits := p;
+      while k < 8
+      {
+        seed := Next(seed);
+        // Non-zero groups of one to four hex digits, so leading zeros are exercised
+        var limit := if k % 4 == 0 then 65535 else if k % 4 == 1 then 4095 else if k % 4 == 2 then 255 else 15;
+        gs := gs + [if bits % 2 == 1 then 0 else 1 + (seed / 7) % limit];
+        bits := bits / 2;
+        k := k + 1;
+      }
+      var n := FromGroups(gs);
+      if p > 0 { print ", "; }
+      print "["; PrintDec(n); print ", "; PrintText(n); print ", \""; PrintGroups(ToGroups(n, 8), true); print "\"]";
+      p := p + 1;
+    }
+    print "],\n";
+
+    // 2. network and last address: [address, len, network, last]
+    print "\"ipv6_network\": [";
+    var i := 0;
+    while i < 258
+    {
+      var ip;
+      ip, seed := Rand128(seed);
+      if i == 0 { ip := 0; } else if i == 1 { ip := TWO128 - 1; }
+      var len: PrefixLen := i % 129;
+      var net := NetworkOf(ip, len);
+      if i > 0 { print ", "; }
+      print "["; PrintDec(ip); print ", ", len, ", "; PrintDec(net); print ", "; PrintDec(LastAddress(net, len)); print "]";
+      i := i + 1;
+    }
+    print "],\n";
+
+    // 3. split: [network, len, lower half, upper half]
+    print "\"ipv6_split\": [";
+    i := 0;
+    while i < 256
+    {
+      var r;
+      r, seed := Rand128(seed);
+      var len: PrefixLen := i % 128;
+      var net := NetworkOf(r, len);
+      if i > 0 { print ", "; }
+      print "["; PrintDec(net); print ", ", len, ", "; PrintDec(SplitLo(net, len)); print ", "; PrintDec(SplitHi(net, len)); print "]";
+      i := i + 1;
+    }
+    print "],\n";
+
+    // 4. contains: [outer, outerLen, inner, innerLen, answer]
+    print "\"ipv6_contains\": [";
+    i := 0;
+    while i < 200
+    {
+      var r;
+      r, seed := Rand128(seed);
+      seed := Next(seed);
+      var outerLen: PrefixLen := seed % 129;
+      var outer := NetworkOf(r, outerLen);
+      seed := Next(seed);
+      var innerLen: PrefixLen := seed % 129;
+      var r2;
+      r2, seed := Rand128(seed);
+      // Three in four inner blocks start inside the outer one; the rest are anywhere
+      var inner := NetworkOf(if i % 4 == 3 then r2 else outer + r2 % BlockSize(outerLen), innerLen);
+      if i > 0 { print ", "; }
+      print "["; PrintDec(outer); print ", ", outerLen, ", "; PrintDec(inner); print ", ", innerLen, ", ";
+      print if Contains(outer, outerLen, inner, innerLen) then "true" else "false", "]";
+      i := i + 1;
+    }
+    print "],\n";
+
+    // 5. rebase: [subnet, subnetLen, from, to, baseLen, moved subnet]
+    print "\"ipv6_rebase\": [";
+    i := 0;
+    var printed := 0;
+    while i < 120
+    {
+      var r;
+      r, seed := Rand128(seed);
+      seed := Next(seed);
+      var baseLen: PrefixLen := if i < 4 then [0, 1, 64, 128][i] else seed % 129;
+      var from := NetworkOf(r, baseLen);
+      r, seed := Rand128(seed);
+      var to := NetworkOf(r, baseLen);
+      seed := Next(seed);
+      var subLen: PrefixLen := baseLen + seed % (129 - baseLen);
+      r, seed := Rand128(seed);
+      var sub := NetworkOf(from + r % BlockSize(baseLen), subLen);
+      if from <= sub {
+        if printed > 0 { print ", "; }
+        print "["; PrintDec(sub); print ", ", subLen, ", "; PrintDec(from); print ", "; PrintDec(to); print ", ", baseLen, ", ";
+        PrintDec(Rebase(sub, from, to)); print "]";
+        printed := printed + 1;
+      }
+      i := i + 1;
+    }
+    print "],\n";
+
+    // 6. counts: [len, /64 networks or null, addresses]
+    print "\"ipv6_counts\": [";
+    i := 0;
+    while i <= 128
+    {
+      var len: PrefixLen := i;
+      if i > 0 { print ", "; }
+      print "[", len, ", ";
+      if len <= 64 { PrintDec(Count64(len)); } else { print "null"; }
+      print ", "; PrintDec(BlockSize(len)); print "]";
+      i := i + 1;
+    }
+    print "],\n";
+
+    // 7. address types: [network, len, type], for each range, the block around it, its first half,
+    //    and blocks anywhere
+    print "\"ipv6_type\": [";
+    i := 0;
+    while i < |Ranges|
+    {
+      var range := Ranges[i];
+      PrintType(range.start, range.len, i == 0);
+      if range.len > 0 { PrintType(NetworkOf(range.start, range.len - 1), range.len - 1, false); }
+      if range.len < 128 { PrintType(range.start, range.len + 1, false); }
+      i := i + 1;
+    }
+    i := 0;
+    while i < 120
+    {
+      var r;
+      r, seed := Rand128(seed);
+      seed := Next(seed);
+      // Short prefixes are the ones that can hold a whole range, so use them half the time
+      var len: PrefixLen := if i % 2 == 0 then seed % 24 else seed % 129;
+      PrintType(NetworkOf(r, len), len, false);
+      i := i + 1;
+    }
+    print "]\n";
+  }
+}
 
 module Vectors {
   import opened Subnet
+  import Ipv6Vectors
 
   // Deterministic 32-bit LCG (Numerical Recipes constants).
   function Next(x: nat): nat { (x * 1664525 + 1013904223) % TWO32 }
@@ -22,6 +248,7 @@ module Vectors {
     case Standard => print "\"Standard\"";
     case AWS => print "\"AWS\"";
     case Azure => print "\"AZURE\"";
+    case GCP => print "\"GCP\"";
     case OCI => print "\"OCI\"";
   }
 
@@ -107,16 +334,16 @@ module Vectors {
     // 5. usable range: [net, len, mode, first, last, hosts]
     print "\"usable\": [";
     i := 0;
-    var modes := [Standard, AWS, Azure, OCI];
-    while i < 132
+    var modes := [Standard, AWS, Azure, OCI, GCP];
+    while i < 165
     {
       seed := Next(seed);
-      var m := modes[i % 4];
-      var len: PrefixLen := (i / 4) % (MinSize(m) + 1);
+      var m := modes[i % 5];
+      var len: PrefixLen := (i / 5) % (MinSize(m) + 1);
       var net := NetworkOf(seed % TWO32, len);
       if i > 0 { print ", "; }
       print "[", net, ", ", len, ", "; PrintModeName(m);
-      print ", ", UsableFirst(net, len, m), ", ", UsableLast(net, len), ", ", Hosts(net, len, m), "]";
+      print ", ", UsableFirst(net, len, m), ", ", UsableLast(net, len, m), ", ", Hosts(net, len, m), "]";
       i := i + 1;
     }
     print "],\n";
@@ -161,6 +388,8 @@ module Vectors {
       print "["; PrintQuad(a); print ", "; PrintQuad(b); print ", ", if c < 0 then -1 else if c > 0 then 1 else 0, "]";
       i := i + 1;
     }
-    print "]\n}\n";
+    print "],\n";
+    Ipv6Vectors.PrintAll();
+    print "}\n";
   }
 }

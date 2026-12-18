@@ -26,12 +26,12 @@ if ! command -v dafny >/dev/null 2>&1; then
   exit 1
 fi
 
-dafny verify formal/subnet.dfy formal/vectors.dfy
+dafny verify formal/subnet.dfy formal/ipv6.dfy formal/vectors.dfy
 
 out_dir="$(mktemp -d "${TMPDIR:-/tmp}/visualsubnetcalc-proofs.XXXXXX")"
 trap 'rm -rf "${out_dir}"' EXIT
 # dafny run writes its translation next to the source, so run a copy in the temp dir.
-cp formal/subnet.dfy formal/vectors.dfy "${out_dir}/"
+cp formal/subnet.dfy formal/ipv6.dfy formal/vectors.dfy "${out_dir}/"
 dafny run --no-verify --target py "${out_dir}/vectors.dfy" | sed -n '/^{/,$p' > "${out_dir}/vectors.json"
 
 if [[ "${write_vectors}" -eq 1 ]]; then

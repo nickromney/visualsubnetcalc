@@ -136,6 +136,31 @@ test('Usable IPs - OCI', async ({ page }) => {
   await expect(page.getByLabel('10.0.0.0/16', { exact: true }).getByLabel('Usable IPs')).toContainText('10.0.0.2 - 10.0.255.254');
 });
 
+test('Usable IPs - GCP', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('link', { name: 'Mode - GCP' }).click();
+  // Google keeps the first two and the last two addresses
+  await expect(page.getByLabel('10.0.0.0/16', { exact: true }).getByLabel('Usable IPs')).toContainText('10.0.0.2 - 10.0.255.253');
+  await expect(page.locator('#calcbody .row_hosts')).toHaveText('65532');
+  await expect(page.getByRole('columnheader', { name: 'Usable IPs', exact: true })).toContainText('Usable IPs (GCP)');
+  await page.getByRole('link', { name: 'GCP', exact: true }).hover();
+  await expect(page.getByText('GCP reserves 4 addresses in')).toBeVisible();
+});
+
+test('GCP mode stops at /29', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Network Size').fill('29');
+  await page.getByRole('button', { name: 'Go' }).click();
+  await page.getByRole('button', { name: 'Tools' }).click();
+  await page.getByRole('link', { name: 'Mode - GCP' }).click();
+  await expect(page.locator('#calcbody .row_usable')).toHaveText('10.0.0.2 - 10.0.0.5');
+  await expect(page.locator('#calcbody .row_hosts')).toHaveText('4');
+  await page.getByRole('cell', { name: '10.0.0.0/29 Split' }).click();
+  await expect(page.locator('#notifyModalDescription')).toContainText('The minimum IPv4 subnet size for GCP is /29.');
+  await expect(page.locator('#calcbody .row_address')).toHaveText(['10.0.0.0/29']);
+});
+
 test('Note Splitting', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Note Split/Join').click();

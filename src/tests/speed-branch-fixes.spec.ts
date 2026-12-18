@@ -49,9 +49,12 @@ test.describe('Fixes made with the speed work', () => {
   });
 
   test('labels blocks by their whole range', async ({ page }) => {
-    const labels = await page.evaluate(() =>
-      // @ts-ignore global from main.js
-      [['10.0.0.0', 7], ['10.0.0.0', 8], ['0.0.0.0', 0], ['192.168.0.0', 15], ['198.18.0.0', 15], ['198.16.0.0', 12], ['8.0.0.0', 8]].map(([ip, n]) => addressTypeLabel(ip, n)));
+    const labels = await page.evaluate(async () => {
+      // @ts-ignore served by the page
+      const { addressTypeLabel } = await import('/js/net/ipv4.js');
+      const blocks: [string, number][] = [['10.0.0.0', 7], ['10.0.0.0', 8], ['0.0.0.0', 0], ['192.168.0.0', 15], ['198.18.0.0', 15], ['198.16.0.0', 12], ['8.0.0.0', 8]];
+      return blocks.map(([ip, prefix]) => addressTypeLabel(ip, prefix));
+    });
     expect(labels).toEqual(['Mixed', 'RFC1918', 'Mixed', 'Mixed', 'RFC2544', 'Mixed', 'Public']);
   });
 

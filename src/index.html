@@ -6,6 +6,7 @@
     <title>Visual Subnet Calculator - Fork</title>
     <link rel="stylesheet" href="css/base.css" />
     <link href="css/main.css" rel="stylesheet" />
+    <!-- build:modulepreload -->
     <meta
       name="description"
       content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
@@ -132,11 +133,17 @@
           </svg>
         </a>
       </div>
-      <h1>
-        <a href="/" class="text-decoration-none text-reset"
-          >Visual Subnet Calculator - Fork</a
-        >
-      </h1>
+      <header class="family-banner">
+        <h1>
+          <a href="/" class="text-decoration-none text-reset"
+            >Visual Subnet Calculator - Fork</a
+          >
+        </h1>
+        <nav class="family-switch" aria-label="Address family">
+          <a href="/" aria-current="page">IPv4</a>
+          <a href="/ipv6">IPv6</a>
+        </nav>
+      </header>
       <div class="alert alert-primary alert-dismissible show mt-3" role="alert">
         <p class="mb-1">
           Quickly and easily design network layouts. Split and join subnets, add
@@ -216,7 +223,7 @@
                 Tools
               </button>
               <ul class="dropdown-menu">
-                <li>
+                <li class="ipv4-only">
                   <a
                     class="dropdown-item active"
                     href="#"
@@ -227,7 +234,7 @@
                     >Mode - Standard</a
                   >
                 </li>
-                <li>
+                <li class="ipv4-only">
                   <a
                     class="dropdown-item"
                     href="#"
@@ -237,7 +244,7 @@
                     >Mode - AWS</a
                   >
                 </li>
-                <li>
+                <li class="ipv4-only">
                   <a
                     class="dropdown-item"
                     href="#"
@@ -247,7 +254,17 @@
                     >Mode - Azure</a
                   >
                 </li>
-                <li>
+                <li class="ipv4-only">
+                  <a
+                    class="dropdown-item"
+                    href="#"
+                    data-bs-toggle="operatingMode"
+                    data-bs-target="#operatingMode"
+                    id="dropdown_gcp"
+                    >Mode - GCP</a
+                  >
+                </li>
+                <li class="ipv4-only">
                   <a
                     class="dropdown-item"
                     href="#"
@@ -257,7 +274,7 @@
                     >Mode - OCI</a
                   >
                 </li>
-                <li><hr class="dropdown-divider" /></li>
+                <li class="ipv4-only"><hr class="dropdown-divider" /></li>
                 <li>
                   <a
                     class="dropdown-item"
@@ -275,7 +292,7 @@
       </form>
 
       <!-- Auto-Allocation Section -->
-      <div class="card mb-3">
+      <div class="card mb-3 ipv4-only">
         <div class="card-header">
           <h5 class="mb-0">
             <button
@@ -475,6 +492,14 @@
               style="display: none"
             >
               Type
+            </th>
+            <th
+              aria-label="VLAN"
+              id="vlanHeader"
+              class="additional-column"
+              style="display: none"
+            >
+              VLAN
             </th>
             <th
               aria-label="Range of Addresses"
@@ -853,11 +878,12 @@
               <p>
                 Visual Subnet Calculator helps network professionals simplify
                 and expedite the design process by transforming complex subnet
-                calculations into intuitive, visual layouts. It supports various
-                networking modes (including standard, AWS, and Azure) by
-                automatically accounting for reserved addresses, so you can
-                design with confidence whether planning small subnets or complex
-                architectures. Its clear, user-focused interface, rooted in
+                calculations into intuitive, visual layouts.
+                <span class="ipv4-only">It supports various networking modes
+                (standard, AWS, Azure, GCP and OCI) by automatically accounting
+                for reserved addresses, so you can design with confidence
+                whether planning small subnets or complex architectures.</span>
+                Its clear, user-focused interface, rooted in
                 simplicity and ease-of-use, means even first-time users can
                 quickly lay out and adjust network designs without getting
                 bogged down in intricate math.
@@ -885,9 +911,7 @@
               <p>
                 The focus is on practical network administration rather than
                 academic subnetting exercises, reflecting real-world network
-                design scenarios. It also uniquely supports specialized cloud
-                subnetting rules, such as AWS and Azure, clearly indicating
-                reserved IP addresses for these platforms.
+                design scenarios.
               </p>
             </div>
             <div class="modal-footer">
@@ -1135,8 +1159,8 @@
                           <strong>Export Options:</strong> Copy table to
                           clipboard, export as JSON, or print
                         </li>
-                        <li>
-                          <strong>Cloud Modes:</strong> AWS, Azure, and OCI
+                        <li class="ipv4-only">
+                          <strong>Cloud Modes:</strong> AWS, Azure, GCP and OCI
                           modes with proper address reservations
                         </li>
                         <li>
@@ -1230,8 +1254,7 @@
           </div>
         </div>
       </dialog>
-      <script src="js/ui.js"></script>
-      <script src="js/main.js"></script>
+      <script type="module" src="js/main.js"></script>
       <script>
         // Theme switcher functionality
         const htmlElement = document.documentElement;

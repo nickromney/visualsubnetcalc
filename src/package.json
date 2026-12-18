@@ -1,10 +1,10 @@
 {
   "engines": {
     "npm": ">=11",
-    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+    "node": "^22.24.0 || ^24.24.0 || ^26.15.0"
   },
   "scripts": {
-    "build": "rm -rf ../dist && mkdir ../dist && cp -R css js icon index.html 404.html favicon.ico robots.txt sitemap.xml ads.txt ../dist/",
+    "build": "node ../scripts/build.mjs",
     "build:cloudflare": "npm run build && cp -r ../dist ./dist",
     "test": "npx playwright test",
     "test:theme": "NO_SERVER=1 npx playwright test tests/theme-switcher.spec.ts",
@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^22.7.5"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }

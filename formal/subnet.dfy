@@ -1,4 +1,4 @@
-// Formal model of the pure IPv4/CIDR core of src/js/main.js.
+// Formal model of the pure IPv4/CIDR core of src/ts/net/ipv4.ts.
 // See formal/README.md for what is proved, what is assumed, and how the model is tied
 // to the JavaScript implementation (formal/vectors.dfy + src/tests/formal-conformance.spec.ts).
 
@@ -627,7 +627,7 @@ module Subnet {
   //    (JS: subnet_usable_first / subnet_usable_last / addRow hostCount)
   // ---------------------------------------------------------------------------
 
-  datatype Mode = Standard | AWS | Azure | OCI
+  datatype Mode = Standard | AWS | Azure | GCP | OCI
 
   // Smallest permitted subnet per mode (JS: minSubnetSizes).
   function MinSize(m: Mode): PrefixLen
@@ -636,6 +636,7 @@ module Subnet {
     case Standard => 32
     case AWS => 28
     case Azure => 29
+    case GCP => 29
     case OCI => 30
   }
 
@@ -647,6 +648,7 @@ module Subnet {
     case Standard => 2
     case AWS => 5
     case Azure => 5
+    case GCP => 4
     case OCI => 3
   }
 
@@ -661,19 +663,21 @@ module Subnet {
       match m
       case AWS => net + 4
       case Azure => net + 4
+      case GCP => net + 2
       case OCI => net + 2
       case Standard => net + 1
     else net
   }
 
-  function UsableLast(net: nat, len: PrefixLen): int
+  // GCP also keeps the address before the broadcast address.
+  function UsableLast(net: nat, len: PrefixLen, m: Mode): int
   {
-    if len < 31 then LastAddress(net, len) - 1 else LastAddress(net, len)
+    if len < 31 then LastAddress(net, len) - (if m == GCP then 2 else 1) else LastAddress(net, len)
   }
 
   function Hosts(net: nat, len: PrefixLen, m: Mode): int
   {
-    1 + UsableLast(net, len) - UsableFirst(net, len, m)
+    1 + UsableLast(net, len, m) - UsableFirst(net, len, m)
   }
 
   // For every subnet size a mode allows, the usable range is non-empty, lies inside
@@ -681,7 +685,7 @@ module Subnet {
   // (/31 and /32 reserve nothing, per RFC 3021).
   lemma UsableRangeSpec(net: nat, len: PrefixLen, m: Mode)
     requires len <= MinSize(m)
-    ensures net <= UsableFirst(net, len, m) <= UsableLast(net, len) <= LastAddress(net, len)
+    ensures net <= UsableFirst(net, len, m) <= UsableLast(net, len, m) <= LastAddress(net, len)
     ensures Hosts(net, len, m) == if len < 31 then BlockSize(len) - DocumentedReserved(m) else BlockSize(len)
     ensures Hosts(net, len, m) >= 1
   {
@@ -690,7 +694,7 @@ module Subnet {
     if len < 31 {
       var k := 32 - len;
       // the block holds at least 2^(32 - MinSize) addresses (4 for Standard below /31)
-      var floor: nat := match m case Standard => 2 case AWS => 4 case Azure => 3 case OCI => 2;
+      var floor: nat := match m case Standard => 2 case AWS => 4 case Azure => 3 case GCP => 3 case OCI => 2;
       assert floor <= k;
       Pow2Add(floor, k - floor);
       assert Pow2(3) == 8;
