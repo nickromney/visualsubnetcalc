@@ -19,3 +19,6 @@ __pycache__/
 
 # Verification skill runs (skills/verify-visualsubnetcalc)
 .verify/
+
+# Benchmark output (bench/bench.mjs)
+bench/.out/
