@@ -3,7 +3,7 @@
 import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation, type SortOrder } from './allocate.js';
 import { isVlanId,
     baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign,
-    rebaseTree, removeColors, setProperty, sortTree, splitSubnet, type Design, type Property,
+    rebaseTree, removeColors, setProperty, sortTree, splitSubnet, type Design, type Property, type SubnetTree,
 } from './design.js';
 import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js';
 import { cidrParts, toCidr, type Cidr, type OperatingMode, type SubnetFacts } from './net/family.js';
@@ -229,12 +229,17 @@ byId('btn_go').addEventListener('click', () => {
 
 function split(network: Cidr): void {
     const parent = findParent(family, app.tree, network);
-    if (parent === null) return;
+    if (parent !== null) splitIn(parent, network);
+}
+
+/** Splits a subnet whose holder is already known. Returns false, after warning, when the mode's smallest size is reached. */
+function splitIn(parent: SubnetTree, network: Cidr): boolean {
     if (cidrParts(network)[1] < family.smallestPrefix(app.mode)) {
         splitSubnet(family, parent, network);
-    } else {
-        showWarning(`<div>${smallestSizeMessage(app.mode)}</div>`);
+        return true;
     }
+    showWarning(`<div>${smallestSizeMessage(app.mode)}</div>`);
+    return false;
 }
 
 function join(network: Cidr): void {
@@ -887,20 +892,36 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         if (allocations.length > 0) {
             html += alertList('success', '<h6>Allocated Subnets:</h6>', allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`));
 
-            // Split down from the base network to each allocation
-            splitting: for (const alloc of allocations) {
-                for (let prefix = basePrefix; prefix < alloc.size; prefix++) {
-                    const cidr = toCidr(family.networkOf(alloc.network, prefix), prefix);
-                    const node = findParent(family, app.tree, cidr)?.[cidr];
+            // Split down from the base network to each allocation, holding the place reached instead of searching
+            // from the root each time. `holders[i]` is the object that holds allocation i's subnet, if it exists.
+            const holders: (SubnetTree | undefined)[] = [];
+            let splitting = true;
+            for (const [index, alloc] of allocations.entries()) {
+                let holder: SubnetTree = app.tree;
+                for (let prefix = basePrefix; prefix <= alloc.size; prefix++) {
+                    const cidr = prefix === alloc.size ? alloc.cidr : toCidr(family.networkOf(alloc.network, prefix), prefix);
+                    const node = holder[cidr];
                     if (node === undefined) break;
-                    if (hasChildren(node)) continue;
-                    split(cidr);
-                    // Still unsplit: the cloud mode's minimum size was reached and its warning shown
-                    if (!hasChildren(node)) break splitting;
+                    if (prefix === alloc.size) {
+                        holders[index] = holder;
+                        break;
+                    }
+                    if (!hasChildren(node)) {
+                        if (!splitting) break;
+                        if (!splitIn(holder, cidr)) {
+                            // Still unsplit: the cloud mode's minimum size was reached and its warning shown
+                            splitting = false;
+                            break;
+                        }
+                    }
+                    holder = node;
                 }
             }
             // The requests stay as typed. Writing the spare blocks back would turn them into requests.
-            for (const alloc of allocations) setSubnetProperty(alloc.cidr, 'note', alloc.name);
+            for (const [index, alloc] of allocations.entries()) {
+                const holder = holders[index];
+                if (holder !== undefined) setProperty(holder, alloc.cidr, 'note', alloc.name);
+            }
             renderTable();
         }
         if (errors.length > 0) html += alertList('danger', '<h6>Errors:</h6>', errors.map(escapeHtml));
