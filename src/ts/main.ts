@@ -522,6 +522,9 @@ const COPY_HEADERS = [
 const tableRows = (): NodeListOf<HTMLTableRowElement> => calcBody.querySelectorAll('tr');
 const cellText = (row: Element, selector: string): string => row.querySelector(selector)?.textContent?.trim() ?? '';
 
+// Two queries, not '.note input': Chromium answers the one-step form by searching far more of the page than the row
+const cellInput = (row: Element, selector: string): HTMLInputElement | null | undefined => row.querySelector(selector)?.querySelector('input');
+
 function copiedRow(network: string, prefix: number, facts: SubnetFacts, note: string, vlan: string): CopiedRow {
     return {
         subnet: toCidr(network, prefix), ip: network, cidr: `/${prefix}`, mask: facts.mask, type: facts.typeLabel,
@@ -549,8 +552,8 @@ function captureRows(): CopiedRow[] {
             range: cellText(row, '.row_range'),
             usable: cellText(row, '.row_usable'),
             hosts: cellText(row, '.row_hosts'),
-            note: row.querySelector<HTMLInputElement>('.note input')?.value ?? '',
-            vlan: row.querySelector<HTMLInputElement>('.row_vlan input')?.value.trim() ?? '',
+            note: cellInput(row, '.note')?.value ?? '',
+            vlan: cellInput(row, '.row_vlan')?.value.trim() ?? '',
         }];
     });
 }
