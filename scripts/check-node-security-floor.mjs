@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-export const engineRange = '^22.23.4 || ^24.22.1 || ^26.12.1';
-const floors = new Map([[22, [23, 4]], [24, [22, 1]], [26, [12, 1]]]);
+export const engineRange = '^22.24.0 || ^24.24.0 || ^26.15.0';
+const floors = new Map([[22, [24, 0]], [24, [24, 0]], [26, [15, 0]]]);
 
 export function supported(version) {
   const match = /^(22|24|26)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);

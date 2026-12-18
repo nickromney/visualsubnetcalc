@@ -132,12 +132,11 @@ test.describe("RFC Address Detection", () => {
     await expect(row).toHaveClass(/rfc2544-row/);
 
     // Both edges of 198.18.0.0/15, and the addresses either side of it
-    const labels = await page.evaluate(() =>
-      ["198.17.255.255", "198.18.0.0", "198.19.255.255", "198.20.0.0"].map(
-        // @ts-ignore global from main.js
-        (ip) => addressTypeLabel(ip),
-      ),
-    );
+    const labels = await page.evaluate(async () => {
+      // @ts-ignore served by the page
+      const { addressTypeLabel } = await import("/js/net/ipv4.js");
+      return ["198.17.255.255", "198.18.0.0", "198.19.255.255", "198.20.0.0"].map((ip) => addressTypeLabel(ip));
+    });
     expect(labels).toEqual(["Public", "RFC2544", "RFC2544", "Public"]);
   });
 

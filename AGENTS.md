@@ -11,10 +11,11 @@ Visual Subnet Calculator is a web-based tool for designing network layouts with 
 ### Core Structure
 
 - **Static Site**: The application is entirely client-side (no backend server)
-- **Main Application**: `src/js/main.js` - Owns subnet calculation logic and UI interaction; `dist/js/main.js` is generated.
+- **Main Application**: strict TypeScript in `src/ts/`, compiled by `tsc` to ES modules in `dist/js/`. `main.ts` is the page; the maths is in `net/ipv4.ts` and `net/ipv6.ts`.
 - **Styling**: `src/css/base.css` (the Bootstrap 5.3.8 rules this page uses, edited by hand) and `src/css/main.css` (the page's own styles and icons). No Sass.
-- **Dialogs, menu, panels, tooltips**: `src/js/ui.js`, plain DOM code driven by `data-bs-*` attributes. No jQuery or Bootstrap JavaScript.
-- **HTML Entry**: `dist/index.html` - Single page application
+- **Dialogs, menu, panels, tooltips**: `src/ts/ui.ts`, plain DOM code driven by `data-bs-*` attributes. No jQuery or Bootstrap JavaScript.
+- **HTML Entry**: `src/index.html` (IPv4, served at `/`). The build writes `dist/ipv6.html` (IPv6, served at `/ipv6`) from it; `scripts/build.mjs` lists the differences.
+- **Address families**: `src/ts/net/family.ts` is the interface the page uses. It works in text; each family keeps its own number type inside its module (IPv4 `number`, IPv6 `bigint`). Cloud modes, auto-allocation and analysis are IPv4 only.
 - **State Management**: Browser history holds each step. Designs are saved and shared as JSON through Import / Export. There are no share URLs.
 
 ### Operating Modes
@@ -24,6 +25,7 @@ The calculator supports multiple cloud provider modes with different subnet rest
 - **Standard**: /32 minimum, 2 reserved addresses
 - **AWS**: /28 minimum, 5 reserved addresses
 - **Azure**: /29 minimum, 5 reserved addresses
+- **GCP**: /29 minimum, 4 reserved addresses (first two, last two)
 - **OCI**: /30 minimum, 3 reserved addresses
 
 ## Verification skill
@@ -38,7 +40,7 @@ To prove a change in the served page, run `make verify` (or `make verify-dry-run
 # Run from the repository root, where package.json lives.
 nvm use                    # Use Node.js version 20 (if using nvm)
 npm install               # Install test tools; the page and the local server (scripts/serve.mjs) have no dependencies
-npm run build             # Copy src/ to dist/
+npm run build             # Copy static files and compile src/ts to dist/
 ```
 
 ### Development Server
@@ -71,9 +73,13 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 ├── playwright.config.ts     # Root test configuration
 ├── src/                     # SOURCE FILES - EDIT THESE
 │   ├── index.html           # Main application HTML source
-│   ├── js/
-│   │   ├── main.js         # Core application logic SOURCE
-│   │   └── ui.js           # Dialogs, menu, panels, tooltips
+│   ├── ts/
+│   │   ├── main.ts         # The page: form, colours, mirror, copy, history
+│   │   ├── table.ts        # Drawing the table
+│   │   ├── design.ts       # The subnet tree, import and export
+│   │   ├── allocate.ts     # Auto-allocation and analysis (IPv4)
+│   │   ├── ui.ts           # Dialogs, menu, panels, tooltips
+│   │   └── net/            # family.ts, ipv4.ts, ipv6.ts
 │   ├── css/
 │   │   ├── base.css        # Bootstrap rules in use
 │   │   └── main.css        # Page styles and icons
@@ -81,13 +87,13 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 └── dist/                    # PRODUCTION BUILD - DO NOT EDIT DIRECTLY (a copy of the site files in src/)
 ```
 
-**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. `npm run build` replaces `dist/` with a copy of the site files in `src/`. Run it after every change.
+**IMPORTANT**: Always edit files in the `src/` directory, NOT in `dist/`. `npm run build` rebuilds `dist/` from `src/`. Run it after every change.
 
 ## Key Implementation Details
 
-### Subnet Calculation (`src/js/main.js`)
+### Subnet Calculation (`src/ts/net/`, `src/ts/design.ts`)
 
-- Uses `subnetMap` object to track subnet hierarchy
+- `app.tree` in `src/ts/state.ts` holds the subnet hierarchy
 - Implements split/join operations with visual feedback
 - Handles subnet notes and color coding
 
@@ -100,7 +106,7 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 
 ### Build Process
 
-`npm run build` deletes `dist/` and copies the site files from `src/` into it. Nothing is compiled.
+`npm run build` runs `scripts/build.mjs`: it deletes `dist/`, copies the static files from `src/`, compiles `src/ts` with `tsc` and writes `ipv6.html`. `npm run typecheck` checks types without building.
 
 ## Important Notes
 
@@ -112,9 +118,9 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 
 ### Auto-Allocation Feature
 
-Located in `src/js/main.js`, the auto-allocation feature:
+Located in `src/ts/allocate.ts` (planning) and `src/ts/main.ts` (the button), the auto-allocation feature:
 
-- **Always starts fresh**: Clears `subnetMap = {}` before allocating to prevent duplicates
+- **Always starts fresh**: Clears `app.tree = {}` before allocating to prevent duplicates
 - **Multiple sort options**: Preserve input order (default), alphabetical by name, or optimize space usage
 - **Smart padding**: Adds spacing between allocations with intelligent look-ahead for alignment
 - **Flexible alignment**: Supports custom alignment boundaries (e.g., align all to /24)
@@ -125,9 +131,9 @@ Located in `src/js/main.js`, the auto-allocation feature:
 Key functions:
 
 - `parseSubnetRequests()` - Parses user input with optional sorting
-- `isValidSubnetAlignment()` - Checks if an IP is properly aligned for its subnet size
-- `getNextAlignedSubnet()` - Finds next properly aligned address for a subnet
-- `performAllocationSplits()` - Recursively splits the network to create required subnets
+- `isAligned()` (`net/ipv4.ts`) - Checks if an IP is properly aligned for its subnet size
+- `nextAligned()` (`net/ipv4.ts`) - Finds next properly aligned address for a subnet
+- `planAllocation()` (`allocate.ts`) - Places every request and the spare blocks between them; `main.ts` then splits the tree to match
 - `parseSubnetSize()` - Validates and parses subnet size inputs (empty, 0, /0, or /9-/32)
 
 ### Network Analysis (formerly Validate Alignment)
@@ -157,9 +163,9 @@ The "Mirror" button enables creation of duplicate network layouts for blue-green
 
 Key functions:
 
-- `generateMirrorData()` - Creates mirror data without modifying current view
-- `generateMirrorAllocation()` - Replaces current network with mirror
-- `captureTableData()` - Captures complete table state for source preservation
+- `mirrorRows()` - Creates mirror data without modifying current view
+- `rebaseTree()` (`design.ts`) - Moves the design to the mirror network
+- `captureRows()` - Captures complete table state for source preservation
 - Validation regex: `/^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/`
 
 ### Additional Columns
@@ -170,6 +176,7 @@ The table supports toggling additional columns for detailed information:
 - **CIDR** - CIDR notation (e.g., /24)
 - **Mask** - Subnet mask in dotted decimal (e.g., 255.255.255.0)
 - **Type** - Address type (RFC1918, RFC6598, RFC2544, Mixed, Public)
+- **VLAN** - An editable VLAN ID (1-4094), stored as `_vlan` beside `_note` and `_color`
 
 Column visibility is toggled via "Show/Hide Additional Columns" button.
 
@@ -209,7 +216,7 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 
 1. **Always edit source files in src/**: Never edit files directly in `dist/` - always edit in `src/` and copy/build to `dist/`
 2. **Subnet alignment**: A subnet must start on its size boundary (e.g., /25 must start on a /25 boundary like .0, .128)
-3. **Reset behavior**: The `reset()` function tries to preserve data - for clean slate, clear `subnetMap` first
+3. **Reset behavior**: The `reset()` function tries to preserve data - for clean slate, clear `app.tree` first
 4. **Sorting subnets**: User input order matters unless explicitly sorted via dropdown
 5. **Padding vs alignment**: Padding adds space, alignment ensures boundary compliance
 6. **Working directory**: Always run commands from the `src/` directory (npm, tests, builds)
@@ -218,9 +225,9 @@ Column visibility is toggled via "Show/Hide Additional Columns" button.
 
 ### Debugging Tips
 
-- Use browser console to inspect `subnetMap` object structure
+- The design is `app.tree` in `src/ts/state.ts`. In the browser console: `(await import('/js/state.js')).app.tree`
 - The subnet hierarchy is recursive - leaf nodes have no sub-keys
-- Notes and colors are stored with `_note` and `_color` keys
+- Notes, colors and VLAN IDs are stored with `_note`, `_color` and `_vlan` keys
 - Use "Analyze Network" to quickly identify gaps and alignment issues
 
 ## Verify

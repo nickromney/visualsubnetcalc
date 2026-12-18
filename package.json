@@ -1,18 +1,20 @@
 {
   "engines": {
     "npm": ">=11",
-    "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+    "node": "^22.24.0 || ^24.24.0 || ^26.15.0"
   },
   "scripts": {
-    "build": "rm -rf dist && mkdir dist && cd src && cp -R css js icon index.html 404.html favicon.ico robots.txt sitemap.xml ads.txt ../dist/",
+    "build": "node scripts/build.mjs",
     "test": "playwright test",
     "verify-proofs": "bash scripts/verify-proofs.sh",
     "setup:certs": "mkdir -p certs; mkcert -cert-file certs/cert.pem -key-file certs/cert.key localhost 127.0.0.1",
     "start": "node scripts/serve.mjs dist",
-    "local-secure-start": "node scripts/serve.mjs dist --port 8443 --cert certs/cert.pem --key certs/cert.key"
+    "local-secure-start": "node scripts/serve.mjs dist --port 8443 --cert certs/cert.pem --key certs/cert.key",
+    "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@types/node": "^22.7.5"
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
   }
 }

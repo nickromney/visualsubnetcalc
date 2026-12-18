@@ -5,6 +5,16 @@ project's releases up to v1.4.0 are on [its own page](https://github.com/ckabala
 
 ## Next release
 
+- **IPv6.** A second calculator at `/ipv6`, with a green banner so you can tell the two apart. Split, join, notes,
+  colours, Mirror, Copy Table, Import / Export and the Back button all work. It reads any way of writing an address
+  ([RFC 4291](https://www.rfc-editor.org/rfc/rfc4291)), prints the standard short form
+  ([RFC 5952](https://www.rfc-editor.org/rfc/rfc5952)) and labels unique local addresses
+  ([RFC 4193](https://www.rfc-editor.org/rfc/rfc4193)), documentation, link-local, multicast and other special blocks.
+  Cloud modes and the Auto-Allocation Helper are IPv4 only for now.
+- **GCP mode**, in the Tools menu: `/29` is the smallest subnet, and the first two and last two addresses are reserved.
+- **VLAN column.** Select Show Additional Columns to give each subnet a VLAN ID (1 to 4094). It is saved with the design,
+  follows Mirror, and is the last column of Copy Table.
+- The page is now written in strict TypeScript. It behaves as before.
 - Share links are gone. To pass a design on, use **Import / Export** in the Tools menu. Opening an old share link shows a
   message instead of the design.
 - Splitting, joining and opening large networks is much faster, and the page is a smaller download.

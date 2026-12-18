@@ -50,7 +50,7 @@ test.describe("Copy Table to Clipboard", () => {
 
     // Verify clipboard content - all columns are always included
     expect(clipboardContent).toContain(
-      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote"
+      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote\tVLAN"
     );
     expect(clipboardContent).toContain("10.0.0.0/24");
     expect(clipboardContent).toContain("Parent Network");
@@ -99,7 +99,7 @@ test.describe("Copy Table to Clipboard", () => {
 
     // Verify clipboard content - all columns are always included
     expect(clipboardContent).toContain(
-      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote"
+      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote\tVLAN"
     );
     expect(clipboardContent).toContain(
       "192.168.1.0/24\t192.168.1.0\t/24\t255.255.255.0"
@@ -199,7 +199,7 @@ test.describe("Copy Table to Clipboard", () => {
     // Should only have 2 lines: header and one data row (no duplicate parent)
     expect(lines.length).toBe(2);
     expect(lines[0]).toContain(
-      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote"
+      "Network Address\tIP\tCIDR\tMask\tType\tRange of Addresses\tUsable IPs\tHosts\tNote\tVLAN"
     );
     expect(lines[1]).toContain("192.168.100.0/24");
     expect(lines[1]).toContain("Main Network");
