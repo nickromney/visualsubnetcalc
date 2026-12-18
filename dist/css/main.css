@@ -561,6 +561,9 @@ body:has(dialog[open]) {
 }
 
 .family-switch a {
+    /* The same width whichever one is bold, so the switch does not shift between the two pages */
+    min-width: 4rem;
+    text-align: center;
     padding: 0.125rem 0.875rem;
     color: #ffffff;
     text-decoration: none;
@@ -582,8 +585,14 @@ body:has(dialog[open]) {
     display: none !important;
 }
 
-/* An IPv6 address is up to 39 characters, so its field takes the room */
-:root[data-family="ipv6"] #input_form > div:first-child {
+/* The Auto-Allocation card keeps its space, so the table is at the same height on both pages */
+:root[data-family="ipv6"] .card.ipv4-only {
+    display: block !important;
+    visibility: hidden;
+}
+
+/* An IPv6 address is up to 39 characters. Both pages use that width, so the form does not move between them. */
+#input_form > div:first-child {
     flex: 1 1 22rem;
     max-width: 28rem;
     width: auto;

@@ -18,9 +18,9 @@ const IPV4_PATTERN = 'pattern="^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.(25[0-5
 // listed here is the same on both pages; blocks with class "ipv4-only" are hidden on the IPv6 page.
 const IPV6_CHANGES = [
   ['<html lang="en" data-bs-theme="dark">', '<html lang="en" data-bs-theme="dark" data-family="ipv6">', 1],
-  ['<title>Visual Subnet Calculator - Fork</title>', '<title>Visual IPv6 Subnet Calculator - Fork</title>', 1],
+  ['<title>Visual Subnet Calculator - Fork</title>', '<title>Visual Subnet Calculator - Fork (IPv6)</title>', 1],
   ['content="https://visualsubnetcalculator.pages.dev/"', 'content="https://visualsubnetcalculator.pages.dev/ipv6"', 2],
-  ['<a href="/" class="text-decoration-none text-reset"\n            >Visual Subnet Calculator - Fork</a', '<a href="/ipv6" class="text-decoration-none text-reset"\n            >Visual IPv6 Subnet Calculator - Fork</a', 1],
+  ['<a href="/" class="text-decoration-none text-reset"\n            >Visual Subnet Calculator - Fork</a', '<a href="/ipv6" class="text-decoration-none text-reset"\n            >Visual Subnet Calculator - Fork</a', 1],
   ['<a href="/" aria-current="page">IPv4</a>', '<a href="/">IPv4</a>', 1],
   ['<a href="/ipv6">IPv6</a>', '<a href="/ipv6" aria-current="page">IPv6</a>', 1],
   ['value="10.0.0.0"', 'value="2001:db8::"', 1],
@@ -28,7 +28,6 @@ const IPV6_CHANGES = [
   // The page checks addresses itself. No pattern attribute can describe every way to write an IPv6 address.
   [IPV4_PATTERN, 'spellcheck="false"', 2],
   ['pattern="^([0-9]|[12][0-9]|3[0-2])$"', 'pattern="^([1-9]?[0-9]|1[01][0-9]|12[0-8])$"', 1],
-  ['content="Visual Subnet Calculator - Split/Join"', 'content="Visual IPv6 Subnet Calculator - Split/Join"', 2],
   ['<tr id="row_10-0-0-0_16" aria-label="10.0.0.0/16">', '<tr aria-label="2001:db8::/48">', 1],
   ['Example: Source <code>10.0.0.0/16</code> → Mirror\n                              <code>10.100.0.0/16</code>', 'Example: Source <code>2001:db8::/48</code> → Mirror\n                              <code>2001:db8:1::/48</code>', 1],
   ['placeholder="e.g., 10.200.0.0"', 'placeholder="e.g., 2001:db8:1::"', 1],

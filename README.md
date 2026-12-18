@@ -222,7 +222,7 @@ Before a commit they check staged shell and YAML files. Before a push they run t
 
 - [Caesar Kabalan](https://github.com/ckabalan/visualsubnetcalc) wrote Visual Subnet Calculator.
 - [davidc](https://github.com/davidc/subnets) wrote the original visual subnet calculator that inspired it.
-- The split icon is by [Freepik](https://www.flaticon.com/authors/freepik) from [Flaticon](https://www.flaticon.com/).
+- The site icon, the split symbol in the browser tab, is by [Freepik](https://www.flaticon.com/authors/freepik) from [Flaticon](https://www.flaticon.com/).
 
 ## License
 

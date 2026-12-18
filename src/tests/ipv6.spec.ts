@@ -159,8 +159,9 @@ test.describe('IPv6 calculator page', () => {
   });
 
   test('has its own address, title and banner colour', async ({ page }) => {
-    await expect(page).toHaveTitle('Visual IPv6 Subnet Calculator - Fork');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visual IPv6 Subnet Calculator - Fork');
+    // The name is the same on both pages. The tab title, banner colour and switch say which family this is.
+    await expect(page).toHaveTitle('Visual Subnet Calculator - Fork (IPv6)');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visual Subnet Calculator - Fork');
     await expect(page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv6' })).toHaveAttribute('aria-current', 'page');
     const ipv6Colour = await page.locator('.family-banner').evaluate(banner => getComputedStyle(banner).backgroundColor);
 
