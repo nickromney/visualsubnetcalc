@@ -41,7 +41,15 @@ let front;
 if (args.h2) args.compress = true;
 if (args.compress) {
   // A small server that Brotli-compresses text files (compressed once, then kept)
-  const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+  const types = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon',
+    '.svg': 'image/svg+xml',
+    '.webmanifest': 'application/manifest+json',
+  };
   const kept = new Map();
   const handler = async (request, response) => {
     request.url ??= request.headers[':path'];
@@ -55,11 +63,20 @@ if (args.compress) {
         kept.set(file, { type, text, body: text ? brotliCompressSync(body) : body });
       }
       const { type, text, body } = kept.get(file);
-      response.writeHead(200, { 'content-type': type, 'content-length': body.length, ...(text ? { 'content-encoding': 'br' } : {}), 'cache-control': 'no-store' });
+      response.writeHead(200, {
+        'content-type': type,
+        'content-length': body.length,
+        ...(text ? { 'content-encoding': 'br' } : {}),
+        'cache-control': 'no-store',
+      });
       response.end(body);
-    } catch { response.writeHead(404).end(); }
+    } catch {
+      response.writeHead(404).end();
+    }
   };
-  front = args.h2 ? createSecureServer({ cert: readFileSync(args.cert), key: readFileSync(args.key), allowHTTP1: true }, handler) : createServer(handler);
+  front = args.h2
+    ? createSecureServer({ cert: readFileSync(args.cert), key: readFileSync(args.key), allowHTTP1: true }, handler)
+    : createServer(handler);
   await new Promise(done => front.listen(0, args.h2 ? '::' : '127.0.0.1', done));
   origin = `${args.h2 ? 'https' : 'http'}://localhost:${front.address().port}`;
 }
@@ -82,38 +99,71 @@ try {
         await client.send('Network.setCacheDisabled', { cacheDisabled: true });
         await client.send('Performance.enable');
         if (args.throttle === 'slow') {
-          await client.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6e6 / 8, uploadThroughput: 750e3 / 8 });
+          await client.send('Network.emulateNetworkConditions', {
+            offline: false,
+            latency: 150,
+            downloadThroughput: 1.6e6 / 8,
+            uploadThroughput: 750e3 / 8,
+          });
           await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
         }
-        client.on('Network.requestWillBeSent', event => event.request.url.startsWith('data:') || requests.push({ url: event.request.url.replace(origin, ''), id: event.requestId, start: event.timestamp }));
-        client.on('Network.loadingFinished', event => { const r = requests.find(item => item.id === event.requestId); if (r) { r.end = event.timestamp; r.bytes = event.encodedDataLength; } });
+        client.on(
+          'Network.requestWillBeSent',
+          event =>
+            event.request.url.startsWith('data:') ||
+            requests.push({ url: event.request.url.replace(origin, ''), id: event.requestId, start: event.timestamp }),
+        );
+        client.on('Network.loadingFinished', event => {
+          const r = requests.find(item => item.id === event.requestId);
+          if (r) {
+            r.end = event.timestamp;
+            r.bytes = event.encodedDataLength;
+          }
+        });
       }
       await page.goto(origin + path, { waitUntil: 'load' });
       await page.waitForTimeout(150);
       const timing = await page.evaluate(() => {
         const [navigation] = performance.getEntriesByType('navigation');
         const paint = Object.fromEntries(performance.getEntriesByType('paint').map(entry => [entry.name, entry.startTime]));
-        return { fp: paint['first-paint'], fcp: paint['first-contentful-paint'], dcl: navigation.domContentLoadedEventEnd, load: navigation.loadEventEnd, responseEnd: navigation.responseEnd };
+        return {
+          fp: paint['first-paint'],
+          fcp: paint['first-contentful-paint'],
+          dcl: navigation.domContentLoadedEventEnd,
+          load: navigation.loadEventEnd,
+          responseEnd: navigation.responseEnd,
+        };
       });
       const metrics = {};
       if (client) {
         for (const { name, value } of (await client.send('Performance.getMetrics')).metrics) metrics[name] = value;
       }
-      if (index > 0) { // the first run warms the browser and is dropped
+      if (index > 0) {
+        // the first run warms the browser and is dropped
         for (const [key, value] of Object.entries(timing)) if (value !== undefined) add(key, value);
-        for (const key of ['TaskDuration', 'ScriptDuration', 'RecalcStyleDuration', 'LayoutDuration']) if (key in metrics) add(key, metrics[key] * 1000);
+        for (const key of ['TaskDuration', 'ScriptDuration', 'RecalcStyleDuration', 'LayoutDuration'])
+          if (key in metrics) add(key, metrics[key] * 1000);
         add('requests', requests.length);
-        add('bytes', requests.reduce((sum, item) => sum + (item.bytes ?? 0), 0));
+        add(
+          'bytes',
+          requests.reduce((sum, item) => sum + (item.bytes ?? 0), 0),
+        );
       }
       if (args.requests && index === 1) {
         const zero = Math.min(...requests.map(item => item.start));
-        for (const item of requests) console.log(`  ${((item.start - zero) * 1000).toFixed(1).padStart(7)} -> ${(((item.end ?? item.start) - zero) * 1000).toFixed(1).padStart(7)} ms ${String(item.bytes ?? '').padStart(7)} B  ${item.url}`);
+        for (const item of requests)
+          console.log(
+            `  ${((item.start - zero) * 1000).toFixed(1).padStart(7)} -> ${(((item.end ?? item.start) - zero) * 1000).toFixed(1).padStart(7)} ms ${String(item.bytes ?? '').padStart(7)} B  ${item.url}`,
+          );
       }
       await context.close();
     }
-    results[path] = Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, { median: median(values), min: Math.min(...values), max: Math.max(...values) }]));
+    results[path] = Object.fromEntries(
+      Object.entries(samples).map(([key, values]) => [key, { median: median(values), min: Math.min(...values), max: Math.max(...values) }]),
+    );
     console.log(`${path} (${args.browser}, throttle ${args.throttle}${args.compress ? ', brotli' : ''}, ${args.repeats} runs)`);
-    for (const [key, { median: m, min, max }] of Object.entries(results[path])) console.log(`  ${key.padEnd(20)} ${m.toFixed(1).padStart(9)}   (${min.toFixed(1)} - ${max.toFixed(1)})`);
+    for (const [key, { median: m, min, max }] of Object.entries(results[path]))
+      console.log(`  ${key.padEnd(20)} ${m.toFixed(1).padStart(9)}   (${min.toFixed(1)} - ${max.toFixed(1)})`);
   }
   if (args.json) (await import('node:fs')).writeFileSync(args.json, JSON.stringify(results, null, 2));
 } finally {

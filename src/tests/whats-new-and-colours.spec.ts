@@ -6,7 +6,9 @@ test.beforeEach(async ({ page }) => {
 
 test("What's New and the 404 page link to this fork", async ({ page }) => {
   await expect(page.locator('#whats_new a')).toHaveAttribute(
-    'href', 'https://github.com/nickromney/visualsubnetcalc/blob/main/CHANGELOG.md');
+    'href',
+    'https://github.com/nickromney/visualsubnetcalc/blob/main/CHANGELOG.md',
+  );
   await page.goto('/404.html');
   await expect(page.locator('a[href*="nickromney/visualsubnetcalc"]')).toHaveCount(2);
   await expect(page.locator('a[href*="ckabalan"]')).toHaveCount(0);
@@ -17,8 +19,7 @@ test('Swatches and coloured rows say which colour they are, in both themes', asy
   await page.getByText('Change Colours »').click();
   const swatches = page.locator('[id^="palette_picker_"]');
   const titles = () => swatches.evaluateAll(all => all.map(el => (el as HTMLElement).title));
-  await expect.poll(titles).toEqual(
-    ['Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Pink', 'Light grey', 'White']);
+  await expect.poll(titles).toEqual(['Red', 'Orange', 'Yellow', 'Green', 'Cyan', 'Blue', 'Purple', 'Pink', 'Light grey', 'White']);
 
   const row = page.locator('#calcbody tr').first();
   await expect(row).not.toHaveAttribute('title');
@@ -31,8 +32,9 @@ test('Swatches and coloured rows say which colour they are, in both themes', asy
   await expect(page.locator('#calcbody tr[title="Colour: Orange"]')).toHaveCount(2);
 
   await page.locator('#theme_dark').click();
-  await expect.poll(titles).toEqual(
-    ['Dark red', 'Brown', 'Gold', 'Dark green', 'Teal', 'Dark blue', 'Dark purple', 'Magenta', 'Dark grey', 'Grey']);
+  await expect
+    .poll(titles)
+    .toEqual(['Dark red', 'Brown', 'Gold', 'Dark green', 'Teal', 'Dark blue', 'Dark purple', 'Magenta', 'Dark grey', 'Grey']);
 
   await page.locator('#reset_colors').click();
   await expect(page.locator('#calcbody tr[title]')).toHaveCount(0);
@@ -98,18 +100,22 @@ for (const theme of ['light', 'dark']) {
     await page.getByText('Change Colours »').click();
     for (let swatch = 1; swatch <= 10; swatch++) {
       await page.locator(`#palette_picker_${swatch}`).click();
-      const contrast = () => row.evaluate(tr => {
-        const luminance = (color: string) => {
-          const [r, g, b] = color.match(/[\d.]+/g)!.slice(0, 3).map(part => {
-            const value = Number(part) / 255;
-            return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-          });
-          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        };
-        const link = luminance(getComputedStyle(tr.querySelector('.row_address a')!).color);
-        const back = luminance(getComputedStyle(tr).backgroundColor);
-        return (Math.max(link, back) + 0.05) / (Math.min(link, back) + 0.05);
-      });
+      const contrast = () =>
+        row.evaluate(tr => {
+          const luminance = (color: string) => {
+            const [r, g, b] = color
+              .match(/[\d.]+/g)!
+              .slice(0, 3)
+              .map(part => {
+                const value = Number(part) / 255;
+                return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+              });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const link = luminance(getComputedStyle(tr.querySelector('.row_address a')!).color);
+          const back = luminance(getComputedStyle(tr).backgroundColor);
+          return (Math.max(link, back) + 0.05) / (Math.min(link, back) + 0.05);
+        });
       await expect.poll(contrast, `swatch ${swatch}`).toBeGreaterThan(4.5);
     }
   });

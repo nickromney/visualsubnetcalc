@@ -56,7 +56,10 @@ function reversed(node) {
 }
 
 const cases = [];
-for (const [name, family, base, mirror] of [['v4', ipv4, '10.0.0.0/16', '10.100.0.0/16'], ['v6', ipv6, '2001:db8::/48', '2001:db8:1::/48']]) {
+for (const [name, family, base, mirror] of [
+  ['v4', ipv4, '10.0.0.0/16', '10.100.0.0/16'],
+  ['v6', ipv6, '2001:db8::/48', '2001:db8:1::/48'],
+]) {
   const big = balanced(family, base, 12);
   const text = JSON.stringify(big);
   const tree = big.subnets;
@@ -69,26 +72,58 @@ for (const [name, family, base, mirror] of [['v4', ipv4, '10.0.0.0/16', '10.100.
     [`${name} isSortedTree`, 50, () => design.isSortedTree(family, tree)],
     [`${name} sortTree`, 20, () => design.sortTree(family, tree)],
     [`${name} findParent x4096`, 20, () => leaves.map(leaf => Object.keys(design.findParent(family, tree, leaf)).length)],
-    [`${name} facts x4096`, 50, () => leaves.map(leaf => { const [address, prefix] = leaf.split('/'); return family.facts(address, Number(prefix), mode); })],
+    [
+      `${name} facts x4096`,
+      50,
+      () =>
+        leaves.map(leaf => {
+          const [address, prefix] = leaf.split('/');
+          return family.facts(address, Number(prefix), mode);
+        }),
+    ],
     [`${name} rebaseTree`, 20, () => design.rebaseTree(family, tree, mirror)],
-    [`${name} split+join x4096`, 20, () => {
-      const copy = structuredClone(tree);
-      for (const leaf of leaves) design.splitSubnet(family, design.findParent(family, copy, leaf), leaf);
-      for (const leaf of leaves) design.joinSubnet(design.findParent(family, copy, leaf), leaf);
-      return copy;
-    }],
+    [
+      `${name} split+join x4096`,
+      20,
+      () => {
+        const copy = structuredClone(tree);
+        for (const leaf of leaves) design.splitSubnet(family, design.findParent(family, copy, leaf), leaf);
+        for (const leaf of leaves) design.joinSubnet(design.findParent(family, copy, leaf), leaf);
+        return copy;
+      },
+    ],
     [`${name} fitsSmallestPrefix`, 50, () => design.fitsSmallestPrefix(tree, 29)],
-    [`${name} removeColors`, 20, () => { const copy = structuredClone(tree); design.removeColors(copy); return copy; }],
-    [`${name} suggestMirror`, 50, () => leaves.slice(0, 256).map(leaf => { const [address, prefix] = leaf.split('/'); return family.suggestMirror(address, Number(prefix)); })],
+    [
+      `${name} removeColors`,
+      20,
+      () => {
+        const copy = structuredClone(tree);
+        design.removeColors(copy);
+        return copy;
+      },
+    ],
+    [
+      `${name} suggestMirror`,
+      50,
+      () =>
+        leaves.slice(0, 256).map(leaf => {
+          const [address, prefix] = leaf.split('/');
+          return family.suggestMirror(address, Number(prefix));
+        }),
+    ],
   );
   if (name === 'v4') {
     const requests = Array.from({ length: 2000 }, (_, index) => `team-${index} /${22 + (index % 9)}`).join('\n');
     cases.push(
       ['v4 parseSubnetRequests x2000', 50, () => allocate.parseSubnetRequests(requests, 'optimal')],
-      ['v4 planAllocation x2000', 20, () => {
-        const parsed = allocate.parseSubnetRequests(requests, 'preserve');
-        return allocate.planAllocation('10.0.0.0/8', parsed.requests, { padding: 26, alignTo: 24, alignLargeOnly: true });
-      }],
+      [
+        'v4 planAllocation x2000',
+        20,
+        () => {
+          const parsed = allocate.parseSubnetRequests(requests, 'preserve');
+          return allocate.planAllocation('10.0.0.0/8', parsed.requests, { padding: 26, alignTo: 24, alignLargeOnly: true });
+        },
+      ],
       ['v4 analyzeNetwork', 50, () => allocate.analyzeNetwork(tree, 16)],
     );
   }
@@ -120,10 +155,15 @@ if (args['write-golden']) {
   writeFileSync(checksumFile, `${checksums.join('\n')}\n`);
   console.log(`Wrote ${checksums.length} hashes to bench/golden_micro_checksums.txt`);
 } else if (args.check) {
-  if (!existsSync(checksumFile)) throw new Error('bench/golden_micro_checksums.txt is missing. Run with --write-golden on the baseline first.');
+  if (!existsSync(checksumFile))
+    throw new Error('bench/golden_micro_checksums.txt is missing. Run with --write-golden on the baseline first.');
   const expected = new Set(readFileSync(checksumFile, 'utf8').trim().split('\n'));
   const different = checksums.filter(line => !expected.has(line));
   for (const line of different) console.error(`DIFFERENT: ${line.slice(66)}`);
-  console.log(different.length === 0 ? `Golden check passed: ${checksums.length} results identical` : `Golden check FAILED: ${different.length} results differ`);
+  console.log(
+    different.length === 0
+      ? `Golden check passed: ${checksums.length} results identical`
+      : `Golden check FAILED: ${different.length} results differ`,
+  );
   if (different.length > 0) process.exitCode = 1;
 }

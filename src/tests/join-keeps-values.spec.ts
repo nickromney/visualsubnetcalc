@@ -8,7 +8,7 @@ const rowFor = (page: Page, cidr: string) => page.locator(`#calcbody tr[aria-lab
 const split = (page: Page, cidr: string) => page.locator(`td.split[data-subnet="${cidr}"]`).click();
 const join = (page: Page, cidr: string) => page.locator(`td.join[data-subnet="${cidr}"]`).click();
 
-async function fillRow(page: Page, cidr: string, { color, note }: { color?: string, note?: string }) {
+async function fillRow(page: Page, cidr: string, { color, note }: { color?: string; note?: string }) {
   const row = rowFor(page, cidr);
   if (note) {
     await row.locator('.note input').fill(note);
@@ -22,7 +22,7 @@ async function fillRow(page: Page, cidr: string, { color, note }: { color?: stri
   }
 }
 
-async function expectRow(page: Page, cidr: string, { color, note = '' }: { color?: string, note?: string }) {
+async function expectRow(page: Page, cidr: string, { color, note = '' }: { color?: string; note?: string }) {
   const row = rowFor(page, cidr);
   if (color) {
     await expect(row).toHaveAttribute('title', color);
@@ -42,9 +42,19 @@ const cases = [
   { name: 'neither half set', first: {}, second: {}, joined: {} },
   { name: 'only the first half', first: { color: GREEN, note: 'web' }, second: {}, joined: { color: GREEN, note: 'web' } },
   { name: 'only the second half', first: {}, second: { color: GREEN, note: 'web' }, joined: { color: GREEN, note: 'web' } },
-  { name: 'both halves the same', first: { color: GREEN, note: 'web' }, second: { color: GREEN, note: 'web' }, joined: { color: GREEN, note: 'web' } },
+  {
+    name: 'both halves the same',
+    first: { color: GREEN, note: 'web' },
+    second: { color: GREEN, note: 'web' },
+    joined: { color: GREEN, note: 'web' },
+  },
   { name: 'halves that differ', first: { color: GREEN, note: 'web' }, second: { color: BLUE, note: 'db' }, joined: {} },
-  { name: 'same colour, different notes', first: { color: GREEN, note: 'web' }, second: { color: GREEN, note: 'db' }, joined: { color: GREEN } },
+  {
+    name: 'same colour, different notes',
+    first: { color: GREEN, note: 'web' },
+    second: { color: GREEN, note: 'db' },
+    joined: { color: GREEN },
+  },
   { name: 'colour on one half, note on the other', first: { color: GREEN }, second: { note: 'db' }, joined: { color: GREEN, note: 'db' } },
 ];
 

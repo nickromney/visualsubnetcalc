@@ -103,7 +103,7 @@ NO_SERVER=1 npx playwright test # Skip server startup (run tests in parallel)
 
 ### Build Process
 
-`npm run build` runs `scripts/build.mjs`: it deletes `dist/`, copies the static files from `src/`, compiles `src/ts` with `tsc` and writes `ipv6.html`. It also adds a version (`?v=…`, a hash of all scripts and styles) to every script and style address, because `src/_headers` tells Cloudflare Pages to let browsers keep those files for a year. An import map in the page sends `import('/js/state.js')` to the versioned copy the page uses. `npm run typecheck` checks types without building. `npm run lint` runs oxlint and Biome's linter (formatter off); the pre-push check runs it before the build.
+`npm run build` runs `scripts/build.mjs`: it deletes `dist/`, copies the static files from `src/`, compiles `src/ts` with `tsc` and writes `ipv6.html`. It also adds a version (`?v=…`, a hash of all scripts and styles) to every script and style address, because `src/_headers` tells Cloudflare Pages to let browsers keep those files for a year. An import map in the page sends `import('/js/state.js')` to the versioned copy the page uses. `npm run typecheck` checks types without building. `npm run lint` runs oxlint and Biome (lint rules and formatting); the pre-push check runs it before the build. `npm run format` rewrites the files in Biome's format.
 
 ## Important Notes
 

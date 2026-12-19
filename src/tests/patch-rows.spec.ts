@@ -29,22 +29,26 @@ function design(extra: Record<string, object> = {}) {
 }
 
 /** Marks every drawn row, so that a later check can tell kept rows from new ones. */
-const markRows = (page: Page) => page.evaluate(() => {
-  for (const tr of document.querySelectorAll('#calcbody tr')) (tr as any).marker = true;
-});
+const markRows = (page: Page) =>
+  page.evaluate(() => {
+    for (const tr of document.querySelectorAll('#calcbody tr')) (tr as any).marker = true;
+  });
 
-const unmarkedRows = (page: Page) => page.evaluate(() =>
-  [...document.querySelectorAll('#calcbody tr')].filter(tr => !(tr as any).marker).map(tr => tr.getAttribute('aria-label')));
+const unmarkedRows = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('#calcbody tr')].filter(tr => !(tr as any).marker).map(tr => tr.getAttribute('aria-label')),
+  );
 
 /** The table as drawn, then as a render from nothing draws it. */
-const drawnAndFresh = (page: Page) => page.evaluate(async () => {
-  const body = document.getElementById('calcbody') as HTMLElement;
-  const drawn = body.innerHTML;
-  body.innerHTML = '';
-  // @ts-ignore served by the page
-  (await import('/js/table.js')).renderTable();
-  return [drawn, body.innerHTML];
-});
+const drawnAndFresh = (page: Page) =>
+  page.evaluate(async () => {
+    const body = document.getElementById('calcbody') as HTMLElement;
+    const drawn = body.innerHTML;
+    body.innerHTML = '';
+    // @ts-ignore served by the page
+    (await import('/js/table.js')).renderTable();
+    return [drawn, body.innerHTML];
+  });
 
 const clickById = (page: Page, id: string) => page.evaluate(id => (document.getElementById(id) as HTMLElement).click(), id);
 
@@ -76,7 +80,10 @@ test.describe('Patched rows', () => {
 
   test('a refused mode leaves the table as it was', async ({ page }) => {
     // A /22 split into /30s, which AWS does not allow
-    await importDesign(page, design({ '10.0.248.0/21': { '10.0.248.0/22': {}, '10.0.252.0/22': { '10.0.252.0/30': {}, '10.0.252.4/30': {} } } }));
+    await importDesign(
+      page,
+      design({ '10.0.248.0/21': { '10.0.248.0/22': {}, '10.0.252.0/22': { '10.0.252.0/30': {}, '10.0.252.4/30': {} } } }),
+    );
     const before = await page.locator('#calcbody').innerHTML();
     await markRows(page);
     await clickById(page, 'dropdown_aws');

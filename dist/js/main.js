@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=5f3493de352a';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=5f3493de352a';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=5f3493de352a';
-import { cidrParts, toCidr } from './net/family.js?v=5f3493de352a';
-import { app, family } from './state.js?v=5f3493de352a';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=5f3493de352a';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=5f3493de352a';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=f1b8bfcc1279';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=f1b8bfcc1279';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=f1b8bfcc1279';
+import { cidrParts, toCidr } from './net/family.js?v=f1b8bfcc1279';
+import { app, family } from './state.js?v=f1b8bfcc1279';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=f1b8bfcc1279';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=f1b8bfcc1279';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -12,7 +12,11 @@ const sizeInput = inputById('netsize');
 const calcBody = byId('calcbody');
 const typedPrefix = () => parseInt(sizeInput.value, 10);
 if (family.id === 'ipv6') {
-    for (const [id, label] of [['maskHeader', family.columns.mask], ['hostsHeader', family.columns.hosts], ['useableHeader', family.columns.usable]]) {
+    for (const [id, label] of [
+        ['maskHeader', family.columns.mask],
+        ['hostsHeader', family.columns.hosts],
+        ['useableHeader', family.columns.usable],
+    ]) {
         const heading = byId(id);
         heading.textContent = label;
         heading.setAttribute('aria-label', label);
@@ -289,7 +293,9 @@ document.addEventListener('keydown', event => {
             break;
         }
         case 'escape': {
-            const joinCell = [...(app.focusedRow?.querySelectorAll('td.join[data-mutate-verb="join"]:not(.carried)') ?? [])].at(-1);
+            const joinCell = [
+                ...(app.focusedRow?.querySelectorAll('td.join[data-mutate-verb="join"]:not(.carried)') ?? []),
+            ].at(-1);
             const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
             if (subnet !== undefined) {
                 join(subnet);
@@ -411,14 +417,18 @@ byId('reset_colors').addEventListener('click', event => {
     if (!label)
         return;
     label.textContent = 'Reset!';
-    setTimeout(() => { label.textContent = 'Reset'; }, FEEDBACK_DURATION_MS);
+    setTimeout(() => {
+        label.textContent = 'Reset';
+    }, FEEDBACK_DURATION_MS);
 });
 nameSwatches();
 new MutationObserver(nameSwatches).observe(document.documentElement, { attributeFilter: ['data-bs-theme'] });
 byId('toggleColumns').addEventListener('click', event => {
     const show = !app.additionalColumns;
     app.additionalColumns = show;
-    document.querySelectorAll('#calc thead .additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
+    document.querySelectorAll('#calc thead .additional-column').forEach(cell => {
+        cell.style.display = show ? '' : 'none';
+    });
     event.currentTarget.innerHTML = `<i class="bi bi-table"></i> ${show ? 'Hide' : 'Show'} Additional Columns`;
     document.body.classList.toggle('show-additional-columns', show);
     document.getElementById('landscape-print-style')?.remove();
@@ -440,17 +450,45 @@ byId('toggleSplitJoin').addEventListener('click', event => {
     renderTable();
 });
 const COPY_HEADERS = [
-    'Network Address', 'IP', 'CIDR', family.columns.mask, 'Type', 'Range of Addresses', family.columns.usable, family.columns.hosts, 'Note', 'VLAN',
+    'Network Address',
+    'IP',
+    'CIDR',
+    family.columns.mask,
+    'Type',
+    'Range of Addresses',
+    family.columns.usable,
+    family.columns.hosts,
+    'Note',
+    'VLAN',
 ];
 const cellInput = (row, selector) => row.querySelector(selector)?.querySelector('input');
 function copiedRow(network, prefix, facts, note, vlan) {
     return {
-        subnet: toCidr(network, prefix), ip: network, cidr: `/${prefix}`, mask: facts.mask, type: facts.typeLabel,
-        range: facts.range, usable: facts.usable, hosts: facts.hosts, note, vlan,
+        subnet: toCidr(network, prefix),
+        ip: network,
+        cidr: `/${prefix}`,
+        mask: facts.mask,
+        type: facts.typeLabel,
+        range: facts.range,
+        usable: facts.usable,
+        hosts: facts.hosts,
+        note,
+        vlan,
     };
 }
 const describeSubnet = (network, prefix, note, vlan = '') => copiedRow(network, prefix, factsFor(network, prefix, app.mode), note, vlan);
-const copiedCells = (row) => [row.subnet, row.ip, row.cidr, row.mask, row.type, row.range, row.usable, row.hosts, row.note, row.vlan];
+const copiedCells = (row) => [
+    row.subnet,
+    row.ip,
+    row.cidr,
+    row.mask,
+    row.type,
+    row.range,
+    row.usable,
+    row.hosts,
+    row.note,
+    row.vlan,
+];
 function captureRows() {
     const typed = new Map();
     for (const row of calcBody.children) {
@@ -465,7 +503,10 @@ function captureRows() {
 }
 function htmlTable(lines) {
     const [header = '', ...body] = lines;
-    const cells = (line, tag) => line.split('\t').map(cell => `<${tag}>${escapeHtml(cell)}</${tag}>`).join('');
+    const cells = (line, tag) => line
+        .split('\t')
+        .map(cell => `<${tag}>${escapeHtml(cell)}</${tag}>`)
+        .join('');
     return `<table><thead><tr>${cells(header, 'th')}</tr></thead><tbody>${body.map(line => `<tr>${cells(line, 'td')}</tr>`).join('')}</tbody></table>`;
 }
 async function copyRows(lines, button) {
@@ -476,10 +517,12 @@ async function copyRows(lines, button) {
     const text = lines.join('\n');
     try {
         try {
-            await navigator.clipboard.write([new ClipboardItem({
+            await navigator.clipboard.write([
+                new ClipboardItem({
                     'text/plain': new Blob([text], { type: 'text/plain' }),
                     'text/html': new Blob([htmlTable(lines)], { type: 'text/html' }),
-                })]);
+                }),
+            ]);
         }
         catch {
             await navigator.clipboard.writeText(text);
@@ -554,7 +597,9 @@ function checkedMirrorBase() {
         return null;
     }
     if (!family.isAddress(mirrorBase)) {
-        alert(family.id === 'ipv4' ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)' : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)');
+        alert(family.id === 'ipv4'
+            ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)'
+            : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)');
         return null;
     }
     if (mirrorError(mirrorBase) !== '') {
@@ -780,7 +825,9 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const basePrefix = typedPrefix();
         const base = toCidr(family.networkOf(typedNetwork, basePrefix), basePrefix);
         const { allocations, errors } = planAllocation(base, parsed.requests, {
-            padding, alignTo, alignLargeOnly: inputById('alignLargeOnly').checked,
+            padding,
+            alignTo,
+            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
         let html = '';
         if (allocations.length > 0) {
@@ -828,11 +875,11 @@ byId('btn_auto_allocate').addEventListener('click', () => {
 });
 byId('btn_validate_alignment').addEventListener('click', () => {
     const analysis = analyzeNetwork(app.tree, typedPrefix());
-    let html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">'
-        + `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>`
-        + `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>`
-        + `<li><strong>Total Available:</strong> ${analysis.totalAvailable} addresses</li>`
-        + '</ul>');
+    let html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">' +
+        `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>` +
+        `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>` +
+        `<li><strong>Total Available:</strong> ${analysis.totalAvailable} addresses</li>` +
+        '</ul>');
     if (analysis.issues.length === 0 && analysis.warnings.length === 0) {
         html += alertBox('success', 'All subnets are properly aligned with no gaps!');
     }

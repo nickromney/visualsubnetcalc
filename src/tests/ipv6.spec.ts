@@ -43,10 +43,15 @@ test.describe('IPv6 address text', () => {
       ['::ffff:192.0.2.1', '::ffff:c000:201'], // dotted IPv4 tail
       ['64:ff9b::192.0.2.33', '64:ff9b::c000:221'],
     ];
-    const printed = await ipv6Module(page, (m, inputs: string[]) => inputs.map(text => {
-      const parsed = m.parseIpv6(text);
-      return parsed === null ? null : m.formatIpv6(parsed);
-    }), cases.map(([input]) => input));
+    const printed = await ipv6Module(
+      page,
+      (m, inputs: string[]) =>
+        inputs.map(text => {
+          const parsed = m.parseIpv6(text);
+          return parsed === null ? null : m.formatIpv6(parsed);
+        }),
+      cases.map(([input]) => input),
+    );
     expect(printed).toEqual(cases.map(([, output]) => output));
   });
 
@@ -74,8 +79,25 @@ test.describe('IPv6 address text', () => {
 
   test('rejects text that is not an address', async ({ page }) => {
     const notAddresses = [
-      '', ':', ':::', '1::2::3', '12345::', 'g::', '1:2:3:4:5:6:7', '1:2:3:4:5:6:7:8:9', '1:2:3:4:5:6:7::8',
-      ':1', '1:', 'fe80::1%eth0', '::1.2.3', '1.2.3.4::', '::256.0.0.1', '::01.2.3.4', '10.0.0.0', ' ::1', '::1 ',
+      '',
+      ':',
+      ':::',
+      '1::2::3',
+      '12345::',
+      'g::',
+      '1:2:3:4:5:6:7',
+      '1:2:3:4:5:6:7:8:9',
+      '1:2:3:4:5:6:7::8',
+      ':1',
+      '1:',
+      'fe80::1%eth0',
+      '::1.2.3',
+      '1.2.3.4::',
+      '::256.0.0.1',
+      '::01.2.3.4',
+      '10.0.0.0',
+      ' ::1',
+      '::1 ',
       '2001:db8::/32',
     ];
     const accepted = await ipv6Module(page, (m, inputs: string[]) => inputs.filter(text => m.parseIpv6(text) !== null), notAddresses);
@@ -105,8 +127,11 @@ test.describe('IPv6 address text', () => {
       ['4000::', 3, 'Reserved'],
       ['::', 0, 'Mixed'],
     ];
-    const labels = await ipv6Module(page, (m, blocks: [string, number][]) => blocks.map(([network, prefix]) => m.ipv6.facts(network, prefix, 'Standard').typeLabel),
-      cases.map(([network, prefix]): [string, number] => [network, prefix]));
+    const labels = await ipv6Module(
+      page,
+      (m, blocks: [string, number][]) => blocks.map(([network, prefix]) => m.ipv6.facts(network, prefix, 'Standard').typeLabel),
+      cases.map(([network, prefix]): [string, number] => [network, prefix]),
+    );
     expect(labels).toEqual(cases.map(([, , label]) => label));
   });
 
@@ -136,10 +161,12 @@ test.describe('IPv6 address text', () => {
   });
 
   test('counts /64 networks and addresses', async ({ page }) => {
-    const facts = await ipv6Module(page, m => [32, 48, 56, 64, 65, 100, 128].map(prefix => {
-      const { usable, hosts, range, mask } = m.ipv6.facts('2001:db8::', prefix, 'Standard');
-      return [prefix, usable, hosts, range, mask];
-    }));
+    const facts = await ipv6Module(page, m =>
+      [32, 48, 56, 64, 65, 100, 128].map(prefix => {
+        const { usable, hosts, range, mask } = m.ipv6.facts('2001:db8::', prefix, 'Standard');
+        return [prefix, usable, hosts, range, mask];
+      }),
+    );
     const expanded = '2001:0db8:0000:0000:0000:0000:0000:0000';
     expect(facts).toEqual([
       [32, '4,294,967,296', '2^96', '2001:db8:: - 2001:db8:ffff:ffff:ffff:ffff:ffff:ffff', expanded],
@@ -162,13 +189,19 @@ test.describe('IPv6 calculator page', () => {
     // The name is the same on both pages. The tab title, banner colour and switch say which family this is.
     await expect(page).toHaveTitle('Visual Subnet Calculator - Fork (IPv6)');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Visual Subnet Calculator - Fork');
-    await expect(page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv6' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv6' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const ipv6Colour = await page.locator('.family-banner').evaluate(banner => getComputedStyle(banner).backgroundColor);
 
     await page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv4' }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page).toHaveTitle('Visual Subnet Calculator - Fork');
-    await expect(page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv4' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Address family' }).getByRole('link', { name: 'IPv4' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const ipv4Colour = await page.locator('.family-banner').evaluate(banner => getComputedStyle(banner).backgroundColor);
     expect(ipv4Colour).not.toBe(ipv6Colour);
 
@@ -297,7 +330,11 @@ test.describe('IPv6 calculator page', () => {
   test('refuses a design that names the same subnet twice in different spellings', async ({ page }) => {
     await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('link', { name: 'Import / Export' }).click();
-    const design = { config_version: '2', base_network: '2001:db8::/48', subnets: { '2001:db8::/48': { '2001:db8::/49': {}, '2001:DB8::/49': {} } } };
+    const design = {
+      config_version: '2',
+      base_network: '2001:db8::/48',
+      subnets: { '2001:db8::/48': { '2001:db8::/49': {}, '2001:DB8::/49': {} } },
+    };
     await page.locator('#importExportArea').fill(JSON.stringify(design));
     await page.locator('#importBtn').click();
     await expect(page.locator('#notifyModalDescription')).toContainText('nothing was imported');
@@ -321,7 +358,9 @@ test.describe('IPv6 calculator page', () => {
   test('says where to take an IPv4 design, and leaves the page alone', async ({ page }) => {
     await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('link', { name: 'Import / Export' }).click();
-    await page.locator('#importExportArea').fill(JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': {} } }));
+    await page
+      .locator('#importExportArea')
+      .fill(JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': {} } }));
     await page.locator('#importBtn').click();
     await expect(page.locator('#notifyModalDescription')).toContainText('That is an IPv4 design.');
     await expect(addresses(page)).toHaveText(['2001:db8::/48']);
@@ -355,7 +394,9 @@ test('the IPv4 page says where to take an IPv6 design', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Import / Export' }).click();
-  await page.locator('#importExportArea').fill(JSON.stringify({ config_version: '2', base_network: '2001:db8::/48', subnets: { '2001:db8::/48': {} } }));
+  await page
+    .locator('#importExportArea')
+    .fill(JSON.stringify({ config_version: '2', base_network: '2001:db8::/48', subnets: { '2001:db8::/48': {} } }));
   await page.locator('#importBtn').click();
   await expect(page.locator('#notifyModalDescription')).toContainText('That is an IPv6 design.');
   await expect(page.locator('#calcbody .row_address')).toHaveText(['10.0.0.0/16']);

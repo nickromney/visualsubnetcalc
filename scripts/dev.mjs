@@ -26,7 +26,11 @@ watch('src', { recursive: true }, (_event, file) => {
   if (!file || /^(tests|node_modules)\b/.test(file)) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    console.log(build() ? `  Rebuilt after a change to src/${file}. Refresh the browser.` : `  Build failed after a change to src/${file}. Still serving the last build.`);
+    console.log(
+      build()
+        ? `  Rebuilt after a change to src/${file}. Refresh the browser.`
+        : `  Build failed after a change to src/${file}. Still serving the last build.`,
+    );
   }, 100);
 });
 

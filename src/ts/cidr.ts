@@ -27,13 +27,25 @@ interface Kind {
 
 const KINDS: readonly Kind[] = [
     {
-        family: ipv4, bits: 32, groupBits: 8, separator: '.', groupPattern: /^(25[0-5]|2[0-4]\d|1?\d?\d)$/, groupLength: 3, radix: 10,
+        family: ipv4,
+        bits: 32,
+        groupBits: 8,
+        separator: '.',
+        groupPattern: /^(25[0-5]|2[0-4]\d|1?\d?\d)$/,
+        groupLength: 3,
+        radix: 10,
         example: '10.0.0.0/16',
         read: address => BigInt(readIpv4(address)),
         format: value => formatIpv4(Number(value)),
     },
     {
-        family: ipv6, bits: 128, groupBits: 16, separator: ':', groupPattern: /^[0-9a-f]{1,4}$/i, groupLength: 4, radix: 16,
+        family: ipv6,
+        bits: 128,
+        groupBits: 16,
+        separator: ':',
+        groupPattern: /^[0-9a-f]{1,4}$/i,
+        groupLength: 4,
+        radix: 16,
         example: '2001:db8::/48',
         read: address => parseIpv6(address) ?? 0n,
         format: formatIpv6,
@@ -51,7 +63,8 @@ let value = 0n;
 let prefix = 16;
 
 const groupCount = (): number => kind.bits / kind.groupBits;
-const groupValue = (index: number): number => Number((value >> BigInt(kind.bits - (index + 1) * kind.groupBits)) & ((1n << BigInt(kind.groupBits)) - 1n));
+const groupValue = (index: number): number =>
+    Number((value >> BigInt(kind.bits - (index + 1) * kind.groupBits)) & ((1n << BigInt(kind.groupBits)) - 1n));
 const groupInputs = (): HTMLInputElement[] => [...bitsBox.querySelectorAll<HTMLInputElement>('input[data-group]')];
 const prefixInput = (): HTMLInputElement => byId('cidr_prefix', HTMLInputElement);
 
@@ -66,17 +79,19 @@ function build(): void {
     let html = '';
     for (let group = 0; group < groupCount(); group++) {
         // Four colours in turn, so that each box's bits can be told from its neighbours'
-        html += `<div class="cidr-group cidr-hue-${group % 4}">`
-            + `<input class="cidr-group-value" data-group="${group}" aria-label="${groupNames} ${group + 1}" type="text" inputmode="${kind.radix === 10 ? 'numeric' : 'text'}" maxlength="${kind.groupLength}" autocomplete="off" spellcheck="false">`
-            + '<div class="cidr-group-bits">';
+        html +=
+            `<div class="cidr-group cidr-hue-${group % 4}">` +
+            `<input class="cidr-group-value" data-group="${group}" aria-label="${groupNames} ${group + 1}" type="text" inputmode="${kind.radix === 10 ? 'numeric' : 'text'}" maxlength="${kind.groupLength}" autocomplete="off" spellcheck="false">` +
+            '<div class="cidr-group-bits">';
         for (let offset = 0; offset < kind.groupBits; offset++) {
             html += `<button type="button" class="cidr-bit" data-bit="${group * kind.groupBits + offset}"></button>`;
         }
         html += '</div></div>';
         if (group + 1 < groupCount()) html += `<span class="cidr-separator" aria-hidden="true">${kind.separator}</span>`;
     }
-    html += '<span class="cidr-prefix-group"><span class="cidr-separator" aria-hidden="true">/</span>'
-        + '<input id="cidr_prefix" class="cidr-prefix" aria-label="Prefix length" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></span>';
+    html +=
+        '<span class="cidr-prefix-group"><span class="cidr-separator" aria-hidden="true">/</span>' +
+        '<input id="cidr_prefix" class="cidr-prefix" aria-label="Prefix length" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></span>';
     bitsBox.innerHTML = html;
     bitsBox.classList.toggle('cidr-bits-wide', kind.bits > 32);
     slider.max = String(kind.bits);
@@ -96,7 +111,13 @@ function showFacts(): void {
     if (family.id === 'ipv4') {
         rows.push(
             ['Netmask', facts.mask],
-            ['Wildcard mask', facts.mask.split('.').map(octet => 255 - Number(octet)).join('.')],
+            [
+                'Wildcard mask',
+                facts.mask
+                    .split('.')
+                    .map(octet => 255 - Number(octet))
+                    .join('.'),
+            ],
             ['Range of addresses', facts.range],
             ['Usable addresses', facts.usable],
             ['Addresses', (2 ** (32 - prefix)).toLocaleString('en')],
@@ -186,7 +207,11 @@ bitsBox.addEventListener('input', event => {
         const valid = kind.groupPattern.test(input.value);
         input.classList.toggle('is-invalid', !valid);
         if (!valid) {
-            showError(kind.radix === 10 ? 'Each part of an IPv4 address is a number from 0 to 255.' : 'Each part of an IPv6 address is up to four hex digits.');
+            showError(
+                kind.radix === 10
+                    ? 'Each part of an IPv4 address is a number from 0 to 255.'
+                    : 'Each part of an IPv6 address is up to four hex digits.',
+            );
             return;
         }
         const shift = BigInt(kind.bits - (Number(input.dataset['group']) + 1) * kind.groupBits);
@@ -209,9 +234,8 @@ bitsBox.addEventListener('focusin', event => {
 bitsBox.addEventListener('keydown', event => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || input.dataset['group'] === undefined) return;
-    const next = event.key === '/' ? prefixInput()
-        : event.key === kind.separator ? groupInputs()[Number(input.dataset['group']) + 1]
-            : undefined;
+    const next =
+        event.key === '/' ? prefixInput() : event.key === kind.separator ? groupInputs()[Number(input.dataset['group']) + 1] : undefined;
     if (event.key !== '/' && event.key !== kind.separator) return;
     event.preventDefault();
     next?.focus();

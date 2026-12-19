@@ -13,14 +13,20 @@ async function expectNoInjection(page) {
 
 test.describe('Untrusted input', () => {
   test('an imported note is shown as text', async ({ page }) => {
-    await importDesign(page, JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _note: PAYLOAD } } }));
+    await importDesign(
+      page,
+      JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _note: PAYLOAD } } }),
+    );
     await expect(page.locator('#calcbody .note input')).toHaveValue(PAYLOAD);
     await expectNoInjection(page);
   });
 
   test('a color that is not hex is ignored', async ({ page }) => {
     for (const c of ['red' + PAYLOAD, '#ffffff;background-image:url(//example.invalid/x)']) {
-      await importDesign(page, JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _color: c } } }));
+      await importDesign(
+        page,
+        JSON.stringify({ config_version: '2', base_network: '10.0.0.0/16', subnets: { '10.0.0.0/16': { _color: c } } }),
+      );
       await expect(page.locator('#calcbody tr')).not.toHaveAttribute('style', /.*/);
       await expectNoInjection(page);
     }
@@ -33,7 +39,7 @@ test.describe('Untrusted input', () => {
 
   test('a subnet name in auto-allocation is shown as text', async ({ page }) => {
     await page.goto('/');
-    await page.evaluate((name) => {
+    await page.evaluate(name => {
       (document.querySelector('#subnetRequests') as HTMLTextAreaElement).value = `${name} /24`;
       (document.querySelector('#btn_auto_allocate') as HTMLButtonElement).click();
     }, PAYLOAD);

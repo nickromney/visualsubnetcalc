@@ -8,8 +8,39 @@ type Brand<T, Name> = T & { readonly [brand]: Name };
 
 /** RFC 4632: an IPv4 prefix has 33 possible lengths, so the type lists them. */
 export type Ipv4Prefix =
-    | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
-    | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32;
+    | 0
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5
+    | 6
+    | 7
+    | 8
+    | 9
+    | 10
+    | 11
+    | 12
+    | 13
+    | 14
+    | 15
+    | 16
+    | 17
+    | 18
+    | 19
+    | 20
+    | 21
+    | 22
+    | 23
+    | 24
+    | 25
+    | 26
+    | 27
+    | 28
+    | 29
+    | 30
+    | 31
+    | 32;
 
 /** RFC 791: an address is an unsigned 32-bit integer. Plain numbers do not qualify. */
 export type Ipv4 = Brand<number, 'Ipv4'>;
@@ -22,14 +53,18 @@ export type Ipv4AddressType = 'rfc1918' | 'rfc6598' | 'rfc2544' | 'mixed' | 'pub
 
 type Digit = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 type Octet =
-    | `${Digit}` | `${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${Digit}`
-    | `1${Digit}${Digit}` | `2${0 | 1 | 2 | 3 | 4}${Digit}` | `25${0 | 1 | 2 | 3 | 4 | 5}`;
+    | `${Digit}`
+    | `${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}${Digit}`
+    | `1${Digit}${Digit}`
+    | `2${0 | 1 | 2 | 3 | 4}${Digit}`
+    | `25${0 | 1 | 2 | 3 | 4 | 5}`;
 
 /** Resolves to S for a well-formed CIDR literal and to never for anything else. */
-type CidrLiteral<S extends string> =
-    S extends `${infer A}.${infer B}.${infer C}.${infer D}/${infer P}`
-        ? [A, B, C, D, P] extends [Octet, Octet, Octet, Octet, `${Ipv4Prefix}`] ? S : never
-        : never;
+type CidrLiteral<S extends string> = S extends `${infer A}.${infer B}.${infer C}.${infer D}/${infer P}`
+    ? [A, B, C, D, P] extends [Octet, Octet, Octet, Octet, `${Ipv4Prefix}`]
+        ? S
+        : never
+    : never;
 
 export interface Ipv4Block {
     first: Ipv4;
@@ -49,7 +84,8 @@ export function block<const S extends string>(literal: S & CidrLiteral<S>): Ipv4
 
 // --- Text ------------------------------------------------------------------------------------------
 
-export const IPV4_PATTERN = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+export const IPV4_PATTERN =
+    /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
 
 export function isIpv4Prefix(value: number): value is Ipv4Prefix {
     return Number.isInteger(value) && value >= 0 && value <= 32;
@@ -190,7 +226,11 @@ export function addressType(ip: string, prefix = 32): Ipv4AddressType {
 }
 
 const ADDRESS_TYPE_LABELS: Record<Ipv4AddressType, string> = {
-    rfc1918: 'RFC1918', rfc6598: 'RFC6598', rfc2544: 'RFC2544', mixed: 'Mixed', public: 'Public',
+    rfc1918: 'RFC1918',
+    rfc6598: 'RFC6598',
+    rfc2544: 'RFC2544',
+    mixed: 'Mixed',
+    public: 'Public',
 };
 
 export function addressTypeLabel(ip: string, prefix = 32): string {

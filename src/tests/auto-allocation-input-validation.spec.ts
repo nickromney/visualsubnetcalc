@@ -22,13 +22,13 @@ test.describe('Auto-Allocation Input Validation', () => {
   test.describe('Padding field validation', () => {
     test('should accept valid padding values', async ({ page }) => {
       const validInputs = [
-        '',           // Empty
-        '0',          // Zero
-        '/0',         // Zero with slash
-        '24',         // Number without slash
-        '/24',        // Number with slash
-        '9',          // Minimum
-        '/32'         // Maximum
+        '', // Empty
+        '0', // Zero
+        '/0', // Zero with slash
+        '24', // Number without slash
+        '/24', // Number with slash
+        '9', // Minimum
+        '/32', // Maximum
       ];
 
       for (const input of validInputs) {
@@ -48,15 +48,15 @@ test.describe('Auto-Allocation Input Validation', () => {
 
     test('should reject invalid padding values', async ({ page }) => {
       const invalidInputs = [
-        '400',        // Too large
-        'penguins',   // Text
-        '/33',        // Out of range
-        '0.5',        // Decimal
-        '-5',         // Negative
-        '1/24',       // Wrong format
-        'abc123',     // Mixed
-        '5',          // Below minimum (< 9)
-        '/8'          // Below minimum (< 9)
+        '400', // Too large
+        'penguins', // Text
+        '/33', // Out of range
+        '0.5', // Decimal
+        '-5', // Negative
+        '1/24', // Wrong format
+        'abc123', // Mixed
+        '5', // Below minimum (< 9)
+        '/8', // Below minimum (< 9)
       ];
 
       for (const input of invalidInputs) {
@@ -74,13 +74,13 @@ test.describe('Auto-Allocation Input Validation', () => {
   test.describe('Alignment field validation', () => {
     test('should accept valid alignment values', async ({ page }) => {
       const validInputs = [
-        '',           // Empty
-        '0',          // Zero
-        '/0',         // Zero with slash
-        '16',         // Number without slash
-        '/16',        // Number with slash
-        '9',          // Minimum
-        '/32'         // Maximum
+        '', // Empty
+        '0', // Zero
+        '/0', // Zero with slash
+        '16', // Number without slash
+        '/16', // Number with slash
+        '9', // Minimum
+        '/32', // Maximum
       ];
 
       for (const input of validInputs) {
@@ -101,15 +101,15 @@ test.describe('Auto-Allocation Input Validation', () => {
 
     test('should reject invalid alignment values', async ({ page }) => {
       const invalidInputs = [
-        '400',        // Too large
-        'penguins',   // Text
-        '/33',        // Out of range
-        '0.5',        // Decimal
-        '-5',         // Negative
-        '1/24',       // Wrong format
-        'abc123',     // Mixed
-        '2',          // Below minimum (< 9)
-        '/7'          // Below minimum (< 9)
+        '400', // Too large
+        'penguins', // Text
+        '/33', // Out of range
+        '0.5', // Decimal
+        '-5', // Negative
+        '1/24', // Wrong format
+        'abc123', // Mixed
+        '2', // Below minimum (< 9)
+        '/7', // Below minimum (< 9)
       ];
 
       for (const input of invalidInputs) {

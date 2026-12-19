@@ -19,76 +19,104 @@ test.describe('Dafny model conformance', () => {
   });
 
   test('readIpv4 / formatIpv4 match the octet codec (QuadRoundTrip, IntRoundTrip)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([n, quad]) => {
-      // @ts-ignore set on window in beforeEach
-      const got = [ipv4.readIpv4(quad), ipv4.formatIpv4(n)];
-      return got[0] === n && got[1] === quad ? [] : [[n, quad, got]];
-    }), vectors.quads);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([n, quad]) => {
+          // @ts-ignore set on window in beforeEach
+          const got = [ipv4.readIpv4(quad), ipv4.formatIpv4(n)];
+          return got[0] === n && got[1] === quad ? [] : [[n, quad, got]];
+        }),
+      vectors.quads,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('networkText matches NetworkOf', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([ip, len, net]) => {
-      // @ts-ignore
-      const got = ipv4.networkText(ip, len);
-      return got === net ? [] : [[ip, len, net, got]];
-    }), vectors.network);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([ip, len, net]) => {
+          // @ts-ignore
+          const got = ipv4.networkText(ip, len);
+          return got === net ? [] : [[ip, len, net, got]];
+        }),
+      vectors.network,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('splitNetwork matches SplitLo / SplitHi', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([net, len, lo, hi]) => {
-      if (hi === null) return [];
-      // @ts-ignore
-      const got = ipv4.splitNetwork(net, len);
-      const want = [`${lo}/${len + 1}`, `${hi}/${len + 1}`];
-      return JSON.stringify(got) === JSON.stringify(want) ? [] : [[net, len, want, got]];
-    }), vectors.split);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([net, len, lo, hi]) => {
+          if (hi === null) return [];
+          // @ts-ignore
+          const got = ipv4.splitNetwork(net, len);
+          const want = [`${lo}/${len + 1}`, `${hi}/${len + 1}`];
+          return JSON.stringify(got) === JSON.stringify(want) ? [] : [[net, len, want, got]];
+        }),
+      vectors.split,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('nthSubnetKey / subnetFromNthKey match EncodeKey / FromNth (ShareKeyRoundTrip)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([base, baseLen, sub, subLen, key]) => {
-      const baseCidr = `${base}/${baseLen}`;
-      const subCidr = `${sub}/${subLen}`;
-      // @ts-ignore
-      const got = [ipv4.nthSubnetKey(baseCidr, subCidr), ipv4.subnetFromNthKey(baseCidr, key)];
-      return got[0] === key && got[1] === subCidr ? [] : [[baseCidr, subCidr, key, got]];
-    }), vectors.nth);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([base, baseLen, sub, subLen, key]) => {
+          const baseCidr = `${base}/${baseLen}`;
+          const subCidr = `${sub}/${subLen}`;
+          // @ts-ignore
+          const got = [ipv4.nthSubnetKey(baseCidr, subCidr), ipv4.subnetFromNthKey(baseCidr, key)];
+          return got[0] === key && got[1] === subCidr ? [] : [[baseCidr, subCidr, key, got]];
+        }),
+      vectors.nth,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('usable range and host count match UsableFirst / UsableLast / Hosts', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([net, len, mode, first, last, hosts]) => {
-      // @ts-ignore
-      const f = ipv4.usableFirst(net, len, mode);
-      // @ts-ignore
-      const l = ipv4.usableLast(net, len, mode);
-      return f === first && l === last && 1 + l - f === hosts ? [] : [[net, len, mode, [first, last, hosts], [f, l]]];
-    }), vectors.usable);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([net, len, mode, first, last, hosts]) => {
+          // @ts-ignore
+          const f = ipv4.usableFirst(net, len, mode);
+          // @ts-ignore
+          const l = ipv4.usableLast(net, len, mode);
+          return f === first && l === last && 1 + l - f === hosts ? [] : [[net, len, mode, [first, last, hosts], [f, l]]];
+        }),
+      vectors.usable,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('spareBlocks matches SpareBlocks (tiling, maximal blocks)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([start, end, blocks]) => {
-      // @ts-ignore
-      const got = ipv4.spareBlocks(start, end).map((b) => b.cidr);
-      // @ts-ignore
-      const want = blocks.map(([s, len]) => `${ipv4.formatIpv4(s)}/${len}`);
-      return JSON.stringify(got) === JSON.stringify(want) ? [] : [[start, end, want, got]];
-    }), vectors.spare);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([start, end, blocks]) => {
+          // @ts-ignore
+          const got = ipv4.spareBlocks(start, end).map(b => b.cidr);
+          // @ts-ignore
+          const want = blocks.map(([s, len]) => `${ipv4.formatIpv4(s)}/${len}`);
+          return JSON.stringify(got) === JSON.stringify(want) ? [] : [[start, end, want, got]];
+        }),
+      vectors.spare,
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('sortTree orders keys as CompareOctets (CompareMatchesIntOrder)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([a, b, sign]) => {
-      if (sign === 0) return [];
-      const obj = { [`${a}/32`]: {}, [`${b}/32`]: {} };
-      // @ts-ignore
-      const first = Object.keys(design.sortTree(ipv4.ipv4, obj))[0];
-      const want = sign < 0 ? `${a}/32` : `${b}/32`;
-      return first === want ? [] : [[a, b, sign, first]];
-    }), vectors.order);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([a, b, sign]) => {
+          if (sign === 0) return [];
+          const obj = { [`${a}/32`]: {}, [`${b}/32`]: {} };
+          // @ts-ignore
+          const first = Object.keys(design.sortTree(ipv4.ipv4, obj))[0];
+          const want = sign < 0 ? `${a}/32` : `${b}/32`;
+          return first === want ? [] : [[a, b, sign, first]];
+        }),
+      vectors.order,
+    );
     expect(mismatches).toEqual([]);
   });
 });
@@ -105,86 +133,114 @@ test.describe('Dafny model conformance, IPv6', () => {
   });
 
   test('formatIpv6, expandIpv6 and parseIpv6 match Compress and Expand (CompressRoundTrip, BestSpec)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([address, short, expanded]) => {
-      const value = BigInt(address);
-      // @ts-ignore set on window in beforeEach
-      const got = [v6.formatIpv6(value), v6.expandIpv6(value), String(v6.parseIpv6(short)), String(v6.parseIpv6(expanded))];
-      return got.join() === [short, expanded, address, address].join() ? [] : [[address, short, expanded, got]];
-    }), vectors.ipv6_text as [string, string, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([address, short, expanded]) => {
+          const value = BigInt(address);
+          // @ts-ignore set on window in beforeEach
+          const got = [v6.formatIpv6(value), v6.expandIpv6(value), String(v6.parseIpv6(short)), String(v6.parseIpv6(expanded))];
+          return got.join() === [short, expanded, address, address].join() ? [] : [[address, short, expanded, got]];
+        }),
+      vectors.ipv6_text as [string, string, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('networkOf and lastAddress match NetworkOf and LastAddress (NetworkOfSpec)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([address, len, network, last]) => {
-      // @ts-ignore set on window in beforeEach
-      const net = v6.networkOf(BigInt(address), len);
-      // @ts-ignore set on window in beforeEach
-      const got = [String(net), String(v6.lastAddress(net, len)), v6.ipv6.networkOf(v6.formatIpv6(BigInt(address)), len)];
-      // @ts-ignore set on window in beforeEach
-      return got.join() === [network, last, v6.formatIpv6(BigInt(network))].join() ? [] : [[address, len, network, last, got]];
-    }), vectors.ipv6_network as [string, number, string, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([address, len, network, last]) => {
+          // @ts-ignore set on window in beforeEach
+          const net = v6.networkOf(BigInt(address), len);
+          // @ts-ignore set on window in beforeEach
+          const got = [String(net), String(v6.lastAddress(net, len)), v6.ipv6.networkOf(v6.formatIpv6(BigInt(address)), len)];
+          // @ts-ignore set on window in beforeEach
+          return got.join() === [network, last, v6.formatIpv6(BigInt(network))].join() ? [] : [[address, len, network, last, got]];
+        }),
+      vectors.ipv6_network as [string, number, string, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('split matches SplitLo and SplitHi (SplitSpec, SplitPartition)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([network, len, lower, upper]) => {
-      // @ts-ignore set on window in beforeEach
-      const text = (value: string) => v6.formatIpv6(BigInt(value));
-      // @ts-ignore set on window in beforeEach
-      const got = v6.ipv6.split(text(network), len);
-      return got.join() === [`${text(lower)}/${len + 1}`, `${text(upper)}/${len + 1}`].join() ? [] : [[network, len, got]];
-    }), vectors.ipv6_split as [string, number, string, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([network, len, lower, upper]) => {
+          // @ts-ignore set on window in beforeEach
+          const text = (value: string) => v6.formatIpv6(BigInt(value));
+          // @ts-ignore set on window in beforeEach
+          const got = v6.ipv6.split(text(network), len);
+          return got.join() === [`${text(lower)}/${len + 1}`, `${text(upper)}/${len + 1}`].join() ? [] : [[network, len, got]];
+        }),
+      vectors.ipv6_split as [string, number, string, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('contains matches Contains (ContainsSpec)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([outer, outerLen, inner, innerLen, answer]) => {
-      // @ts-ignore set on window in beforeEach
-      const cidr = (value: string, len: number) => `${v6.formatIpv6(BigInt(value))}/${len}`;
-      // @ts-ignore set on window in beforeEach
-      const got = v6.ipv6.contains(cidr(outer, outerLen), cidr(inner, innerLen));
-      return got === answer ? [] : [[cidr(outer, outerLen), cidr(inner, innerLen), got]];
-    }), vectors.ipv6_contains as [string, number, string, number, boolean][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([outer, outerLen, inner, innerLen, answer]) => {
+          // @ts-ignore set on window in beforeEach
+          const cidr = (value: string, len: number) => `${v6.formatIpv6(BigInt(value))}/${len}`;
+          // @ts-ignore set on window in beforeEach
+          const got = v6.ipv6.contains(cidr(outer, outerLen), cidr(inner, innerLen));
+          return got === answer ? [] : [[cidr(outer, outerLen), cidr(inner, innerLen), got]];
+        }),
+      vectors.ipv6_contains as [string, number, string, number, boolean][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('rebase matches Rebase (RebaseSpec)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([subnet, subnetLen, from, to, baseLen, moved]) => {
-      // @ts-ignore set on window in beforeEach
-      const cidr = (value: string, len: number) => `${v6.formatIpv6(BigInt(value))}/${len}`;
-      // @ts-ignore set on window in beforeEach
-      const got = v6.ipv6.rebase(cidr(subnet, subnetLen), cidr(from, baseLen), cidr(to, baseLen));
-      return got === cidr(moved, subnetLen) ? [] : [[cidr(subnet, subnetLen), cidr(from, baseLen), cidr(to, baseLen), got]];
-    }), vectors.ipv6_rebase as [string, number, string, string, number, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([subnet, subnetLen, from, to, baseLen, moved]) => {
+          // @ts-ignore set on window in beforeEach
+          const cidr = (value: string, len: number) => `${v6.formatIpv6(BigInt(value))}/${len}`;
+          // @ts-ignore set on window in beforeEach
+          const got = v6.ipv6.rebase(cidr(subnet, subnetLen), cidr(from, baseLen), cidr(to, baseLen));
+          return got === cidr(moved, subnetLen) ? [] : [[cidr(subnet, subnetLen), cidr(from, baseLen), cidr(to, baseLen), got]];
+        }),
+      vectors.ipv6_rebase as [string, number, string, string, number, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('the /64 and address counts match Count64 and BlockSize (Count64Spec)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([len, networks, addresses]) => {
-      // @ts-ignore set on window in beforeEach
-      const facts = v6.ipv6.facts('::', len, 'Standard');
-      // @ts-ignore set on window in beforeEach
-      const counted = v6.count64s(len);
-      const plain = (text: string) => text.replaceAll(',', '');
-      const want = [
-        String(networks),
-        networks ?? 'Part of a /64',
-        // The page writes the exact number while a double can hold it, and the power of two after that
-        128 - len <= 53 ? addresses : `2^${128 - len}`,
-      ];
-      const got = [String(counted), plain(facts.usable), plain(facts.hosts)];
-      const power = 2n ** BigInt(128 - len) === BigInt(addresses);
-      return power && got.join() === want.join() ? [] : [[len, got, want]];
-    }), vectors.ipv6_counts as [number, string | null, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([len, networks, addresses]) => {
+          // @ts-ignore set on window in beforeEach
+          const facts = v6.ipv6.facts('::', len, 'Standard');
+          // @ts-ignore set on window in beforeEach
+          const counted = v6.count64s(len);
+          const plain = (text: string) => text.replaceAll(',', '');
+          const want = [
+            String(networks),
+            networks ?? 'Part of a /64',
+            // The page writes the exact number while a double can hold it, and the power of two after that
+            128 - len <= 53 ? addresses : `2^${128 - len}`,
+          ];
+          const got = [String(counted), plain(facts.usable), plain(facts.hosts)];
+          const power = 2n ** BigInt(128 - len) === BigInt(addresses);
+          return power && got.join() === want.join() ? [] : [[len, got, want]];
+        }),
+      vectors.ipv6_counts as [number, string | null, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 
   test('the Type column matches Classify (NamedMeansInside, MixedMeansContains)', async ({ page }) => {
-    const mismatches = await page.evaluate((cases) => cases.flatMap(([network, len, type]) => {
-      // @ts-ignore set on window in beforeEach
-      const got = v6.ipv6.facts(network, len, 'Standard').typeLabel;
-      return got === type ? [] : [[network, len, type, got]];
-    }), vectors.ipv6_type as [string, number, string][]);
+    const mismatches = await page.evaluate(
+      cases =>
+        cases.flatMap(([network, len, type]) => {
+          // @ts-ignore set on window in beforeEach
+          const got = v6.ipv6.facts(network, len, 'Standard').typeLabel;
+          return got === type ? [] : [[network, len, type, got]];
+        }),
+      vectors.ipv6_type as [string, number, string][],
+    );
     expect(mismatches).toEqual([]);
   });
 });

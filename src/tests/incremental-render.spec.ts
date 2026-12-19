@@ -17,11 +17,13 @@ test.describe('Incremental rendering', () => {
     await row(page, '10.0.128.0/17').locator('td.split').click();
     await row(page, '10.0.0.0/17').locator('td.split').click();
     const kept = row(page, '10.0.128.0/18');
-    await kept.evaluate((tr) => { (tr as any).marker = true; });
+    await kept.evaluate(tr => {
+      (tr as any).marker = true;
+    });
     await expect(kept.locator('td.split')).toHaveAttribute('colspan', '1');
 
     await row(page, '10.0.0.0/18').locator('td.split').click();
-    expect(await kept.evaluate((tr) => (tr as any).marker)).toBe(true);
+    expect(await kept.evaluate(tr => (tr as any).marker)).toBe(true);
     await expect(kept.locator('td.split')).toHaveAttribute('colspan', '2');
     await expect(row(page, '10.0.0.0/19').locator('td.join').last()).toHaveAttribute('rowspan', '5');
   });

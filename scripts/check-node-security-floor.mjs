@@ -3,7 +3,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const engineRange = '^22.24.0 || ^24.24.0 || ^26.15.0';
-const floors = new Map([[22, [24, 0]], [24, [24, 0]], [26, [15, 0]]]);
+const floors = new Map([
+  [22, [24, 0]],
+  [24, [24, 0]],
+  [26, [15, 0]],
+]);
 
 export function supported(version) {
   const match = /^(22|24|26)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
@@ -26,7 +30,7 @@ export function validate({ selected, active, engines }) {
 
 function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-  const read = (name) => JSON.parse(readFileSync(resolve(root, name), 'utf8'));
+  const read = name => JSON.parse(readFileSync(resolve(root, name), 'utf8'));
   const selected = readFileSync(resolve(root, '.node-version'), 'utf8').trim();
   const engines = {
     'package.json': read('package.json').engines?.node,

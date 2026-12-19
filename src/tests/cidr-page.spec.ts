@@ -3,10 +3,11 @@ import { test, expect, type Page } from '@playwright/test';
 // The CIDR page explains one block. The calculator's address links open it in the same tab, and Back
 // returns to the design that was left.
 
-const fact = (page: Page, name: string) => page.locator('#cidr_facts .cidr-card', { has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) }).locator('dd');
+const fact = (page: Page, name: string) =>
+  page.locator('#cidr_facts .cidr-card', { has: page.locator('dt', { hasText: new RegExp(`^${name}$`) }) }).locator('dd');
 
 const boxes = (page: Page) => page.locator('#cidr_bits input[data-group]');
-const address = async (page: Page) => (await boxes(page).evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value)));
+const address = async (page: Page) => await boxes(page).evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value));
 
 test.describe('CIDR page', () => {
   test('an address in the calculator opens its block, and Back returns to the design', async ({ page }) => {
@@ -43,10 +44,14 @@ test.describe('CIDR page', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Tools' }).click();
     await page.getByRole('link', { name: 'Import / Export' }).click();
-    await page.locator('#importExportArea').fill(JSON.stringify({
-      config_version: '2', base_network: '10.0.0.0/16', operating_mode: 'AWS',
-      subnets: { '10.0.0.0/16': { '10.0.0.0/17': {}, '10.0.128.0/17': { _note: 'imported' } } },
-    }));
+    await page.locator('#importExportArea').fill(
+      JSON.stringify({
+        config_version: '2',
+        base_network: '10.0.0.0/16',
+        operating_mode: 'AWS',
+        subnets: { '10.0.0.0/16': { '10.0.0.0/17': {}, '10.0.128.0/17': { _note: 'imported' } } },
+      }),
+    );
     await page.locator('#importBtn').click();
     await expect(page.locator('#calcbody tr')).toHaveCount(2);
 
@@ -108,11 +113,14 @@ test.describe('CIDR page', () => {
   test('a whole block pasted into a box replaces the block, in either family', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'Firefox gives a paste event made by a script no clipboard text');
     await page.goto('/cidr');
-    const paste = (text: string) => boxes(page).first().evaluate((input, text) => {
-      const data = new DataTransfer();
-      data.setData('text', text);
-      input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-    }, text);
+    const paste = (text: string) =>
+      boxes(page)
+        .first()
+        .evaluate((input, text) => {
+          const data = new DataTransfer();
+          data.setData('text', text);
+          input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        }, text);
     await paste('172.16.0.0/12');
     await expect(fact(page, 'Netmask')).toHaveText('255.240.0.0');
     await paste('2001:db8:1::/56');

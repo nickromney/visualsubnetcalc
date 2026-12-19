@@ -20,7 +20,7 @@ test('CIDR Input Paste', async ({ page }) => {
   await networkAddress.press('End');
   await networkAddress.press('Shift+Home');
   // From: https://github.com/microsoft/playwright/issues/2511
-  await page.locator('#network').evaluate((formEl) => {
+  await page.locator('#network').evaluate(formEl => {
     const data = `172.16.0.0/12`;
     const clipboardData = new DataTransfer();
     const dataType = 'text/plain';
@@ -28,7 +28,7 @@ test('CIDR Input Paste', async ({ page }) => {
     const clipboardEvent = new ClipboardEvent('paste', {
       clipboardData,
       dataType,
-      data
+      data,
     });
     formEl.dispatchEvent(clipboardEvent);
   });
@@ -59,7 +59,8 @@ test('GitHub Link', async ({ page, context }) => {
   // Exercise our link and popup contract; upstream GitHub markup is outside
   // this local acceptance boundary and must not require an external account.
   await context.route('https://github.com/**', route =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Link target fixture</title>' }));
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Link target fixture</title>' }),
+  );
   await page.goto('/');
   const page1Promise = page.waitForEvent('popup');
   await page.getByLabel('GitHub').click();
@@ -78,7 +79,7 @@ test('Table Header AWS Mode', async ({ page }) => {
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - AWS' }).click();
   await expect(page.getByRole('columnheader', { name: 'Usable IPs', exact: true })).toContainText('Usable IPs (AWS)');
-  await page.getByRole('link', { name: 'AWS' }).hover()
+  await page.getByRole('link', { name: 'AWS' }).hover();
   await expect(page.getByText('AWS reserves 5 addresses in')).toBeVisible();
 });
 
@@ -88,7 +89,7 @@ test('Table Header Azure Mode', async ({ page }) => {
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - Azure' }).click();
   await expect(page.getByRole('columnheader', { name: 'Usable IPs', exact: true })).toContainText('Usable IPs (Azure)');
-  await page.getByRole('link', { name: 'Azure' }).hover()
+  await page.getByRole('link', { name: 'Azure' }).hover();
   await expect(page.getByText('Azure reserves 5 addresses in')).toBeVisible();
 });
 
@@ -98,7 +99,7 @@ test('Table Header OCI Mode', async ({ page }) => {
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - OCI' }).click();
   await expect(page.getByRole('columnheader', { name: 'Usable IPs', exact: true })).toContainText('Usable IPs (OCI)');
-  await page.getByRole('link', { name: 'OCI' }).hover()
+  await page.getByRole('link', { name: 'OCI' }).hover();
   await expect(page.getByText('OCI reserves 3 addresses in')).toBeVisible();
 });
 
@@ -186,8 +187,3 @@ test('Test Default Colors', async ({ page }) => {
   // Should still be the old color instead of white (the last palette color selected)
   await expect(page.getByRole('row', { name: '10.0.0.0/20' })).toHaveCSS('background-color', 'rgb(139, 58, 58)');
 });
-
-
-
-
-

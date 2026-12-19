@@ -141,7 +141,10 @@ function installHelpers() {
     if (found) return found;
     const body = $('calcbody');
     const pitch = body.querySelector('tr:not(.spacer)').getBoundingClientRect().height;
-    window.scrollTo({ top: window.scrollY + body.getBoundingClientRect().top + rowsBefore(cidr) * pitch - window.innerHeight / 2, behavior: 'instant' });
+    window.scrollTo({
+      top: window.scrollY + body.getBoundingClientRect().top + rowsBefore(cidr) * pitch - window.innerHeight / 2,
+      behavior: 'instant',
+    });
     window.dispatchEvent(new Event('resize'));
     return document.querySelector(selector);
   };
@@ -151,10 +154,11 @@ function installHelpers() {
   window.__bench = {
     timed,
     click: id => timed(() => $(id).click()),
-    importDesign: json => timed(() => {
-      $('importExportArea').value = json;
-      $('importBtn').click();
-    }),
+    importDesign: json =>
+      timed(() => {
+        $('importExportArea').value = json;
+        $('importBtn').click();
+      }),
     split: cidr => {
       const tr = row(cidr);
       return timed(() => tr.querySelector('td.split').click());
@@ -163,18 +167,20 @@ function installHelpers() {
       const cell = drawn(`#calcbody td.join[data-subnet="${cidr}"]`, cidr);
       return timed(() => cell.click());
     },
-    note: (cidr, text) => timed(() => {
-      const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.note input');
-      input.value = text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    }),
-    vlan: (cidr, text) => timed(() => {
-      const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.row_vlan input');
-      input.value = text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    }),
+    note: (cidr, text) =>
+      timed(() => {
+        const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.note input');
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      }),
+    vlan: (cidr, text) =>
+      timed(() => {
+        const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.row_vlan input');
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      }),
     paint: cidr => {
       const tr = row(cidr);
       return timed(() => tr.querySelector('.row_range').click());
@@ -217,7 +223,9 @@ function installHelpers() {
       for (const item of items) for (const type of item.types) entry.push(type, await (await item.getType(type)).text());
       entry.done = true;
     },
-    writeText: async text => { copied.push(Object.assign(['text', text], { done: true })); },
+    writeText: async text => {
+      copied.push(Object.assign(['text', text], { done: true }));
+    },
   };
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
 }
@@ -245,10 +253,15 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
   const scenarios = [
     {
       name: `${prefix}-import-fresh`,
-      run: page => repeat(page, ([bigJson, smallJson]) => {
-        window.__bench.importDesign(smallJson);
-        return window.__bench.importDesign(bigJson);
-      }, [big, small]),
+      run: page =>
+        repeat(
+          page,
+          ([bigJson, smallJson]) => {
+            window.__bench.importDesign(smallJson);
+            return window.__bench.importDesign(bigJson);
+          },
+          [big, small],
+        ),
     },
     {
       name: `${prefix}-import-same`,
@@ -264,12 +277,17 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
       name: `${prefix}-split-deeper`,
       // Two levels below the rest of the table, so every row's spans change
       setup: page => load(page, big),
-      run: page => repeat(page, ([cidr, lower]) => {
-        const first = window.__bench.split(cidr);
-        const second = window.__bench.split(lower);
-        const joined = window.__bench.join(cidr);
-        return { split: first, deeper: second, join: joined };
-      }, [leaf, halves[0]]),
+      run: page =>
+        repeat(
+          page,
+          ([cidr, lower]) => {
+            const first = window.__bench.split(cidr);
+            const second = window.__bench.split(lower);
+            const joined = window.__bench.join(cidr);
+            return { split: first, deeper: second, join: joined };
+          },
+          [leaf, halves[0]],
+        ),
     },
     {
       name: `${prefix}-note`,
@@ -310,10 +328,15 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
         const samples = [];
         for (let index = 0; index < REPEATS; index++) {
           // Alternate two swatches so that every click changes the design
-          samples.push(await page.evaluate(([cidr, swatch]) => {
-            window.__bench.click(swatch);
-            return window.__bench.paint(cidr);
-          }, [leaf, index % 2 === 0 ? 'palette_picker_4' : 'palette_picker_6']));
+          samples.push(
+            await page.evaluate(
+              ([cidr, swatch]) => {
+                window.__bench.click(swatch);
+                return window.__bench.paint(cidr);
+              },
+              [leaf, index % 2 === 0 ? 'palette_picker_4' : 'palette_picker_6'],
+            ),
+          );
         }
         return { '': samples };
       },
@@ -335,7 +358,8 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
           window.__before = history.state;
         }, leaf);
       },
-      run: page => repeat(page, () => ({ back: window.__bench.popstate(window.__before), forward: window.__bench.popstate(window.__after) })),
+      run: page =>
+        repeat(page, () => ({ back: window.__bench.popstate(window.__before), forward: window.__bench.popstate(window.__after) })),
     },
     {
       name: `${prefix}-copy`,
@@ -349,17 +373,27 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
     {
       name: `${prefix}-reset-colours`,
       setup: page => load(page, big),
-      run: page => repeat(page, json => {
-        window.__bench.importDesign(json);
-        return window.__bench.click('reset_colors');
-      }, big),
+      run: page =>
+        repeat(
+          page,
+          json => {
+            window.__bench.importDesign(json);
+            return window.__bench.click('reset_colors');
+          },
+          big,
+        ),
     },
     {
       name: `${prefix}-comb`,
-      run: page => repeat(page, ([combJson, smallJson]) => {
-        window.__bench.importDesign(smallJson);
-        return window.__bench.importDesign(combJson);
-      }, [comb, small]),
+      run: page =>
+        repeat(
+          page,
+          ([combJson, smallJson]) => {
+            window.__bench.importDesign(smallJson);
+            return window.__bench.importDesign(combJson);
+          },
+          [comb, small],
+        ),
     },
     {
       name: `${prefix}-mirror`,
@@ -428,7 +462,9 @@ async function hottestFunctions(client, run) {
     selfTime.set(key, (selfTime.get(key) ?? 0) + (profile.timeDeltas[index] ?? 0));
   });
   const total = [...selfTime.values()].reduce((sum, value) => sum + value, 0);
-  const top = [...selfTime].sort((a, b) => b[1] - a[1]).slice(0, 25)
+  const top = [...selfTime]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 25)
     .map(([name, time]) => `${(time / 1000).toFixed(1).padStart(8)} ms ${((time / total) * 100).toFixed(1).padStart(5)}%  ${name}`);
   return { profile, top };
 }
@@ -445,7 +481,10 @@ mkdirSync(join(out, 'actual'), { recursive: true });
 try {
   // Cold load: a new browser context each time, so nothing is cached
   if (!only || only.includes('load')) {
-    for (const [name, path] of [['v4-load', '/'], ['v6-load', '/ipv6']]) {
+    for (const [name, path] of [
+      ['v4-load', '/'],
+      ['v6-load', '/ipv6'],
+    ]) {
       const samples = { domContentLoaded: [], load: [], scriptMs: [] };
       for (let index = 0; index < REPEATS; index++) {
         const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -470,7 +509,10 @@ try {
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
     await context.addInitScript(installHelpers);
     const page = await context.newPage();
-    page.on('pageerror', error => { console.error(`${scenario.name}: page error: ${error.message}`); process.exitCode = 1; });
+    page.on('pageerror', error => {
+      console.error(`${scenario.name}: page error: ${error.message}`);
+      process.exitCode = 1;
+    });
     page.on('dialog', dialog => dialog.dismiss());
     await page.goto(origin + scenario.path, { waitUntil: 'load' });
     await scenario.setup?.(page);
@@ -518,7 +560,8 @@ if (args['write-golden']) {
 } else if (args.check) {
   if (!existsSync(checksumFile)) throw new Error('bench/golden_checksums.txt is missing. Run with --write-golden on the baseline first.');
   const [header, ...lines] = readFileSync(checksumFile, 'utf8').trim().split('\n');
-  if (header !== `# leaves=${LEAVES} repeats=${REPEATS}`) throw new Error(`The golden outputs were written with "${header.slice(2)}". Run with the same --leaves and --repeats.`);
+  if (header !== `# leaves=${LEAVES} repeats=${REPEATS}`)
+    throw new Error(`The golden outputs were written with "${header.slice(2)}". Run with the same --leaves and --repeats.`);
   const expected = new Map(lines.map(line => line.split('  ').reverse()));
   let different = 0;
   for (const [name, text] of Object.entries(captures)) {
@@ -527,6 +570,10 @@ if (args['write-golden']) {
     writeFileSync(join(out, 'actual', `${name}.txt`), text);
     console.error(`DIFFERENT: ${name} (saved to bench/.out/actual/${name}.txt; compare with bench/.out/golden/${name}.txt)`);
   }
-  console.log(different === 0 ? `Golden check passed: ${Object.keys(captures).length} outputs identical` : `Golden check FAILED: ${different} outputs differ`);
+  console.log(
+    different === 0
+      ? `Golden check passed: ${Object.keys(captures).length} outputs identical`
+      : `Golden check FAILED: ${different} outputs differ`,
+  );
   if (different > 0) process.exitCode = 1;
 }

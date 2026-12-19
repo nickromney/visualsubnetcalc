@@ -98,7 +98,11 @@ export function splitSubnet(family: Family, parent: SubnetTree, network: Cidr): 
  * Different values cancel out, because choosing between them would be a guess.
  */
 function consolidated(node: SubnetNode, property: (typeof DETAILS)[number]): string {
-    const values = new Set(leaves(node).map(leaf => leaf[property] ?? '').filter(value => value !== ''));
+    const values = new Set(
+        leaves(node)
+            .map(leaf => leaf[property] ?? '')
+            .filter(value => value !== ''),
+    );
     const [only] = values;
     return values.size === 1 && only !== undefined ? only : '';
 }

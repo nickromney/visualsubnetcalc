@@ -112,37 +112,52 @@ test('Deep Functional Test', async ({ page }) => {
   const root = exportJson.subnets['172.16.0.0/12'];
   expect(root).toBeTruthy();
 
-  const subnet172_26_128_19 = root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.128.0/18']['172.26.128.0/19'];
-  const subnet172_26_160_19 = root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.128.0/18']['172.26.160.0/19'];
-  const subnet172_26_192_19 = root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.192.0/18']['172.26.192.0/19'];
-  const subnet172_26_224_19 = root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.192.0/18']['172.26.224.0/19'];
+  const subnet172_26_128_19 =
+    root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.128.0/18']['172.26.128.0/19'];
+  const subnet172_26_160_19 =
+    root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.128.0/18']['172.26.160.0/19'];
+  const subnet172_26_192_19 =
+    root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.192.0/18']['172.26.192.0/19'];
+  const subnet172_26_224_19 =
+    root['172.24.0.0/13']['172.24.0.0/14']['172.26.0.0/15']['172.26.0.0/16']['172.26.128.0/17']['172.26.192.0/18']['172.26.224.0/19'];
 
   expect(subnet172_26_128_19._color).toBe('#880e4f');
   expect(subnet172_26_160_19._color).toBe('#880e4f');
   expect(subnet172_26_192_19._color).toBe('#2e7d32');
   expect(subnet172_26_224_19._color).toBe('#2e7d32');
 
-  const subnet172_31_224_20 = root['172.24.0.0/13']['172.28.0.0/14']['172.30.0.0/15']['172.31.0.0/16']['172.31.128.0/17']['172.31.192.0/18']['172.31.224.0/19']['172.31.224.0/20'];
+  const subnet172_31_224_20 =
+    root['172.24.0.0/13']['172.28.0.0/14']['172.30.0.0/15']['172.31.0.0/16']['172.31.128.0/17']['172.31.192.0/18']['172.31.224.0/19'][
+      '172.31.224.0/20'
+    ];
   expect(subnet172_31_224_20._note).toBe('Test B');
   await page.getByLabel('Import/Export', { exact: true }).getByText('Close').click();
   // Set to AWS Mode
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - AWS' }).click();
   // Check AWS Mode Settings
-  await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (AWS)')).toContainText('172.31.254.4 - 172.31.255.254');
+  await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (AWS)')).toContainText(
+    '172.31.254.4 - 172.31.255.254',
+  );
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Hosts')).toContainText('507');
   // Set to Azure Mode
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Mode - Azure' }).click();
   // Check Azure Mode Settings
-  await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (Azure)')).toContainText('172.31.254.4 - 172.31.255.254');
+  await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Usable IPs (Azure)')).toContainText(
+    '172.31.254.4 - 172.31.255.254',
+  );
   await expect(page.getByLabel('172.31.254.0/23', { exact: true }).getByLabel('Hosts')).toContainText('507');
   // Import Default Reddit Config
   await page.getByRole('button', { name: 'Tools' }).click();
   await page.getByRole('link', { name: 'Import / Export' }).click();
   await page.getByLabel('Import/Export Content').click();
   await page.getByLabel('Import/Export Content').press('ControlOrMeta+a');
-  await page.getByLabel('Import/Export Content').fill('{\n  "config_version": "2",\n  "base_network": "10.0.0.0/20",\n  "subnets": {\n    "10.0.0.0/20": {\n      "10.0.0.0/21": {\n        "10.0.0.0/22": {\n          "10.0.0.0/23": {\n            "10.0.0.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            },\n            "10.0.1.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            }\n          },\n          "10.0.2.0/23": {\n            "10.0.2.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            },\n            "10.0.3.0/24": {\n              "_note": "Data Center - Physical Servers",\n              "_color": "#a0c4ff"\n            }\n          }\n        },\n        "10.0.4.0/22": {\n          "10.0.4.0/23": {\n            "_note": "Building A - Wifi",\n            "_color": "#ffd6a5"\n          },\n          "10.0.6.0/23": {\n            "_note": "Building A - LAN",\n            "_color": "#ffd6a5"\n          }\n        }\n      },\n      "10.0.8.0/21": {\n        "10.0.8.0/22": {\n          "10.0.8.0/23": {\n            "10.0.8.0/24": {\n              "_note": "Building A - Printers",\n              "_color": "#ffd6a5"\n            },\n            "10.0.9.0/24": {\n              "_note": "Building A - Voice",\n              "_color": "#ffd6a5"\n            }\n          },\n          "10.0.10.0/23": {\n            "_note": "Building B - Wifi",\n            "_color": "#fdffb6"\n          }\n        },\n        "10.0.12.0/22": {\n          "10.0.12.0/23": {\n            "_note": "Building B - LAN",\n            "_color": "#fdffb6"\n          },\n          "10.0.14.0/23": {\n            "10.0.14.0/24": {\n              "_note": "Building B - Printers",\n              "_color": "#fdffb6"\n            },\n            "10.0.15.0/24": {\n              "_note": "Building B - Voice",\n              "_color": "#fdffb6"\n            }\n          }\n        }\n      }\n    }\n  }\n}');
+  await page
+    .getByLabel('Import/Export Content')
+    .fill(
+      '{\n  "config_version": "2",\n  "base_network": "10.0.0.0/20",\n  "subnets": {\n    "10.0.0.0/20": {\n      "10.0.0.0/21": {\n        "10.0.0.0/22": {\n          "10.0.0.0/23": {\n            "10.0.0.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            },\n            "10.0.1.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            }\n          },\n          "10.0.2.0/23": {\n            "10.0.2.0/24": {\n              "_note": "Data Center - Virtual Servers",\n              "_color": "#9bf6ff"\n            },\n            "10.0.3.0/24": {\n              "_note": "Data Center - Physical Servers",\n              "_color": "#a0c4ff"\n            }\n          }\n        },\n        "10.0.4.0/22": {\n          "10.0.4.0/23": {\n            "_note": "Building A - Wifi",\n            "_color": "#ffd6a5"\n          },\n          "10.0.6.0/23": {\n            "_note": "Building A - LAN",\n            "_color": "#ffd6a5"\n          }\n        }\n      },\n      "10.0.8.0/21": {\n        "10.0.8.0/22": {\n          "10.0.8.0/23": {\n            "10.0.8.0/24": {\n              "_note": "Building A - Printers",\n              "_color": "#ffd6a5"\n            },\n            "10.0.9.0/24": {\n              "_note": "Building A - Voice",\n              "_color": "#ffd6a5"\n            }\n          },\n          "10.0.10.0/23": {\n            "_note": "Building B - Wifi",\n            "_color": "#fdffb6"\n          }\n        },\n        "10.0.12.0/22": {\n          "10.0.12.0/23": {\n            "_note": "Building B - LAN",\n            "_color": "#fdffb6"\n          },\n          "10.0.14.0/23": {\n            "10.0.14.0/24": {\n              "_note": "Building B - Printers",\n              "_color": "#fdffb6"\n            },\n            "10.0.15.0/24": {\n              "_note": "Building B - Voice",\n              "_color": "#fdffb6"\n            }\n          }\n        }\n      }\n    }\n  }\n}',
+    );
   await page.getByRole('button', { name: 'Import' }).click();
   // Do all the Reddit Default Checks
   await expect(page.getByRole('textbox', { name: 'Network Address' })).toHaveValue('10.0.0.0');
@@ -191,8 +206,6 @@ test('Deep Functional Test', async ({ page }) => {
   await page.getByRole('button', { name: 'Go' }).click();
   await expect(page.getByLabel('192.168.0.0/24', { exact: true }).getByLabel('Network Address')).toContainText('192.168.0.0/24');
 });
-
-
 
 //test('Test', async ({ page }) => {
 //  await page.goto('/');

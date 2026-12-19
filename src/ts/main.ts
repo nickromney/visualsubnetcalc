@@ -1,9 +1,24 @@
 // The page: reads the form, changes the design and keeps the table, history and dialogs in step with it.
 
 import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation, type SortOrder } from './allocate.js';
-import { isVlanId,
-    baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign,
-    rebaseTree, removeColors, setProperty, sortTree, splitSubnet, type Design, type Property, type SubnetTree,
+import {
+    isVlanId,
+    baseNetworkOf,
+    exportDesign,
+    findParent,
+    fitsSmallestPrefix,
+    hasChildren,
+    isSortedTree,
+    joinSubnet,
+    parseDesign,
+    rebaseTree,
+    removeColors,
+    setProperty,
+    sortTree,
+    splitSubnet,
+    type Design,
+    type Property,
+    type SubnetTree,
 } from './design.js';
 import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js';
 import { cidrParts, toCidr, type Cidr, type OperatingMode, type SubnetFacts } from './net/family.js';
@@ -25,7 +40,11 @@ const typedPrefix = (): number => parseInt(sizeInput.value, 10);
 
 if (family.id === 'ipv6') {
     // ipv6.html is index.html with another address family, so the headings that differ are set here
-    for (const [id, label] of [['maskHeader', family.columns.mask], ['hostsHeader', family.columns.hosts], ['useableHeader', family.columns.usable]] as const) {
+    for (const [id, label] of [
+        ['maskHeader', family.columns.mask],
+        ['hostsHeader', family.columns.hosts],
+        ['useableHeader', family.columns.usable],
+    ] as const) {
         const heading = byId(id);
         heading.textContent = label;
         heading.setAttribute('aria-label', label);
@@ -59,8 +78,10 @@ const CLOUD_DOCS: Record<Exclude<OperatingMode, 'Standard'>, CloudDocs> = {
     AZURE: {
         name: 'Azure',
         reserved: 5,
-        reservedHref: 'https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets',
-        sizeHref: 'https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#how-small-and-how-large-can-virtual-networks-and-subnets-be',
+        reservedHref:
+            'https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#are-there-any-restrictions-on-using-ip-addresses-within-these-subnets',
+        sizeHref:
+            'https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-faq#how-small-and-how-large-can-virtual-networks-and-subnets-be',
         sizeTitle: 'Azure Virtual Network FAQ > How small and how large can virtual networks and subnets be?',
     },
     GCP: {
@@ -202,7 +223,9 @@ function reset(): void {
     const prefix = typedPrefix();
     const rootNetwork = family.networkOf(typed, prefix);
     if (family.canonical(typed) !== rootNetwork) {
-        showWarning(`<div>Your network input is not on a network boundary for this network size. It has been automatically changed:</div><div class="font-monospace pt-2">${escapeHtml(typed)} -> ${rootNetwork}</div>`);
+        showWarning(
+            `<div>Your network input is not on a network boundary for this network size. It has been automatically changed:</div><div class="font-monospace pt-2">${escapeHtml(typed)} -> ${rootNetwork}</div>`,
+        );
     }
     networkInput.value = rootNetwork;
     const rootCidr = toCidr(rootNetwork, prefix);
@@ -357,7 +380,9 @@ document.addEventListener('keydown', event => {
         case 'escape': {
             // The outermost join that starts on the focused row, or failing that the last one in the table.
             // Not every row is drawn in a large table, so the last one comes from the design.
-            const joinCell = [...(app.focusedRow?.querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]:not(.carried)') ?? [])].at(-1);
+            const joinCell = [
+                ...(app.focusedRow?.querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]:not(.carried)') ?? []),
+            ].at(-1);
             const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
             if (subnet !== undefined) {
                 join(subnet);
@@ -396,7 +421,8 @@ function rgba2hex(rgba: string): string {
 
 const swatches = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>('[id^="palette_picker_"]');
 const swatchColour = (swatch: Element): string => rgba2hex(getComputedStyle(swatch).backgroundColor);
-const rowSubnet = (row: Element | null): Cidr | undefined => row?.querySelector<HTMLElement>('.row_address')?.dataset['subnet'] as Cidr | undefined;
+const rowSubnet = (row: Element | null): Cidr | undefined =>
+    row?.querySelector<HTMLElement>('.row_address')?.dataset['subnet'] as Cidr | undefined;
 
 function paintRow(row: HTMLTableRowElement, colour: string): void {
     const subnet = rowSubnet(row);
@@ -491,7 +517,9 @@ byId('reset_colors').addEventListener('click', event => {
     const label = (event.currentTarget as HTMLElement).querySelector('span');
     if (!label) return;
     label.textContent = 'Reset!';
-    setTimeout(() => { label.textContent = 'Reset'; }, FEEDBACK_DURATION_MS);
+    setTimeout(() => {
+        label.textContent = 'Reset';
+    }, FEEDBACK_DURATION_MS);
 });
 
 nameSwatches();
@@ -503,7 +531,9 @@ byId('toggleColumns').addEventListener('click', event => {
     const show = !app.additionalColumns;
     app.additionalColumns = show;
     // The table draws its own rows
-    document.querySelectorAll<HTMLElement>('#calc thead .additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
+    document.querySelectorAll<HTMLElement>('#calc thead .additional-column').forEach(cell => {
+        cell.style.display = show ? '' : 'none';
+    });
     (event.currentTarget as HTMLElement).innerHTML = `<i class="bi bi-table"></i> ${show ? 'Hide' : 'Show'} Additional Columns`;
     // The wider table prints in landscape
     document.body.classList.toggle('show-additional-columns', show);
@@ -546,25 +576,52 @@ interface CopiedRow {
 }
 
 const COPY_HEADERS = [
-    'Network Address', 'IP', 'CIDR', family.columns.mask, 'Type', 'Range of Addresses', family.columns.usable, family.columns.hosts, 'Note', 'VLAN',
+    'Network Address',
+    'IP',
+    'CIDR',
+    family.columns.mask,
+    'Type',
+    'Range of Addresses',
+    family.columns.usable,
+    family.columns.hosts,
+    'Note',
+    'VLAN',
 ];
 
-
 // Two queries, not '.note input': Chromium answers the one-step form by searching far more of the page than the row
-const cellInput = (row: Element, selector: string): HTMLInputElement | null | undefined => row.querySelector(selector)?.querySelector('input');
+const cellInput = (row: Element, selector: string): HTMLInputElement | null | undefined =>
+    row.querySelector(selector)?.querySelector('input');
 
 function copiedRow(network: string, prefix: number, facts: SubnetFacts, note: string, vlan: string): CopiedRow {
     return {
-        subnet: toCidr(network, prefix), ip: network, cidr: `/${prefix}`, mask: facts.mask, type: facts.typeLabel,
-        range: facts.range, usable: facts.usable, hosts: facts.hosts, note, vlan,
+        subnet: toCidr(network, prefix),
+        ip: network,
+        cidr: `/${prefix}`,
+        mask: facts.mask,
+        type: facts.typeLabel,
+        range: facts.range,
+        usable: facts.usable,
+        hosts: facts.hosts,
+        note,
+        vlan,
     };
 }
 
 const describeSubnet = (network: string, prefix: number, note: string, vlan = ''): CopiedRow =>
     copiedRow(network, prefix, factsFor(network, prefix, app.mode), note, vlan);
 
-const copiedCells = (row: CopiedRow): string[] =>
-    [row.subnet, row.ip, row.cidr, row.mask, row.type, row.range, row.usable, row.hosts, row.note, row.vlan];
+const copiedCells = (row: CopiedRow): string[] => [
+    row.subnet,
+    row.ip,
+    row.cidr,
+    row.mask,
+    row.type,
+    row.range,
+    row.usable,
+    row.hosts,
+    row.note,
+    row.vlan,
+];
 
 /**
  * Every row of the design. A note or VLAN ID still being typed is read from the page, for the rows that are drawn;
@@ -584,23 +641,31 @@ function captureRows(): CopiedRow[] {
 
 function htmlTable(lines: readonly string[]): string {
     const [header = '', ...body] = lines;
-    const cells = (line: string, tag: string): string => line.split('\t').map(cell => `<${tag}>${escapeHtml(cell)}</${tag}>`).join('');
+    const cells = (line: string, tag: string): string =>
+        line
+            .split('\t')
+            .map(cell => `<${tag}>${escapeHtml(cell)}</${tag}>`)
+            .join('');
     return `<table><thead><tr>${cells(header, 'th')}</tr></thead><tbody>${body.map(line => `<tr>${cells(line, 'td')}</tr>`).join('')}</tbody></table>`;
 }
 
 /** Copies tab-separated rows as text and as an HTML table, for Excel and Confluence. */
 async function copyRows(lines: readonly string[], button: HTMLElement): Promise<void> {
     if (!navigator.clipboard) {
-        showWarning('<div class="alert alert-warning">Your browser does not support clipboard access. Please use Ctrl+C/Cmd+C to copy.</div>');
+        showWarning(
+            '<div class="alert alert-warning">Your browser does not support clipboard access. Please use Ctrl+C/Cmd+C to copy.</div>',
+        );
         return;
     }
     const text = lines.join('\n');
     try {
         try {
-            await navigator.clipboard.write([new ClipboardItem({
-                'text/plain': new Blob([text], { type: 'text/plain' }),
-                'text/html': new Blob([htmlTable(lines)], { type: 'text/html' }),
-            })]);
+            await navigator.clipboard.write([
+                new ClipboardItem({
+                    'text/plain': new Blob([text], { type: 'text/plain' }),
+                    'text/html': new Blob([htmlTable(lines)], { type: 'text/html' }),
+                }),
+            ]);
         } catch {
             await navigator.clipboard.writeText(text);
         }
@@ -682,7 +747,11 @@ function checkedMirrorBase(): string | null {
         return null;
     }
     if (!family.isAddress(mirrorBase)) {
-        alert(family.id === 'ipv4' ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)' : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)');
+        alert(
+            family.id === 'ipv4'
+                ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)'
+                : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)',
+        );
         return null;
     }
     if (mirrorError(mirrorBase) !== '') {
@@ -814,9 +883,11 @@ byId('importBtn').addEventListener('click', () => {
         importDesign(value);
     } catch (error) {
         console.error('Import failed:', error);
-        showWarning(isOtherFamilyDesign(value)
-            ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
-            : '<div>That is not a design exported from this calculator, so nothing was imported.</div>');
+        showWarning(
+            isOtherFamilyDesign(value)
+                ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
+                : '<div>That is not a design exported from this calculator, so nothing was imported.</div>',
+        );
     }
 });
 
@@ -870,7 +941,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     writtenState = undefined;
     if (isShareLink) {
-        showWarning('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');
+        showWarning(
+            '<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>',
+        );
     }
 });
 
@@ -951,12 +1024,18 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const basePrefix = typedPrefix();
         const base = toCidr(family.networkOf(typedNetwork, basePrefix), basePrefix);
         const { allocations, errors } = planAllocation(base, parsed.requests, {
-            padding, alignTo, alignLargeOnly: inputById('alignLargeOnly').checked,
+            padding,
+            alignTo,
+            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
 
         let html = '';
         if (allocations.length > 0) {
-            html += alertList('success', '<h6>Allocated Subnets:</h6>', allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`));
+            html += alertList(
+                'success',
+                '<h6>Allocated Subnets:</h6>',
+                allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`),
+            );
 
             // Split down from the base network to each allocation, holding the place reached instead of searching
             // from the root each time. `holders[i]` is the object that holds allocation i's subnet, if it exists.
@@ -996,17 +1075,23 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         updateBrowserHistory();
     } catch (error) {
         console.error('Auto-allocation error:', error);
-        allocationResults.innerHTML = alertBox('danger', `An error occurred during allocation: ${escapeHtml(error instanceof Error ? error.message : String(error))}`);
+        allocationResults.innerHTML = alertBox(
+            'danger',
+            `An error occurred during allocation: ${escapeHtml(error instanceof Error ? error.message : String(error))}`,
+        );
     }
 });
 
 byId('btn_validate_alignment').addEventListener('click', () => {
     const analysis = analyzeNetwork(app.tree, typedPrefix());
-    let html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">'
-        + `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>`
-        + `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>`
-        + `<li><strong>Total Available:</strong> ${analysis.totalAvailable} addresses</li>`
-        + '</ul>');
+    let html = alertBox(
+        'info',
+        '<h6>Network Analysis:</h6><ul class="mb-0">' +
+            `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>` +
+            `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>` +
+            `<li><strong>Total Available:</strong> ${analysis.totalAvailable} addresses</li>` +
+            '</ul>',
+    );
 
     if (analysis.issues.length === 0 && analysis.warnings.length === 0) {
         html += alertBox('success', 'All subnets are properly aligned with no gaps!');

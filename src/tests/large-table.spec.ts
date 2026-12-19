@@ -33,7 +33,10 @@ async function scrollToRow(page: Page, index: number, cidr: string) {
   await page.evaluate(index => {
     const body = document.getElementById('calcbody') as HTMLElement;
     const pitch = (body.querySelector('tr:not(.spacer)') as HTMLElement).getBoundingClientRect().height;
-    window.scrollTo({ top: window.scrollY + body.getBoundingClientRect().top + index * pitch - window.innerHeight / 2, behavior: 'instant' });
+    window.scrollTo({
+      top: window.scrollY + body.getBoundingClientRect().top + index * pitch - window.innerHeight / 2,
+      behavior: 'instant',
+    });
   }, index);
   await expect(row(page, cidr)).toBeVisible();
 }
@@ -45,8 +48,12 @@ async function copiedTable(page: Page): Promise<string[][]> {
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: {
-        write: async (items: ClipboardItem[]) => { (window as any).copiedText = await (await items[0]!.getType('text/plain')).text(); },
-        writeText: async (text: string) => { (window as any).copiedText = text; },
+        write: async (items: ClipboardItem[]) => {
+          (window as any).copiedText = await (await items[0]!.getType('text/plain')).text();
+        },
+        writeText: async (text: string) => {
+          (window as any).copiedText = text;
+        },
       },
     });
     (document.getElementById('copyTable') as HTMLElement).click();
@@ -59,11 +66,14 @@ test.describe('Large tables', () => {
   test('with Split and Join hidden the table still fills its width, at the top and further down', async ({ page }) => {
     await importDesign(page, design(10));
     await page.locator('#toggleSplitJoin').click();
-    const gap = () => page.evaluate(() => {
-      const table = document.getElementById('calc') as HTMLElement;
-      const cells = [...(document.querySelector('#calcbody tr:not(.spacer)') as HTMLTableRowElement).cells].filter(cell => cell.offsetWidth > 0);
-      return Math.round(table.getBoundingClientRect().right - (cells.at(-1) as HTMLElement).getBoundingClientRect().right);
-    });
+    const gap = () =>
+      page.evaluate(() => {
+        const table = document.getElementById('calc') as HTMLElement;
+        const cells = [...(document.querySelector('#calcbody tr:not(.spacer)') as HTMLTableRowElement).cells].filter(
+          cell => cell.offsetWidth > 0,
+        );
+        return Math.round(table.getBoundingClientRect().right - (cells.at(-1) as HTMLElement).getBoundingClientRect().right);
+      });
     expect(await gap()).toBeLessThan(3);
     await scrollToRow(page, 500, '10.0.125.0/26');
     await expect(page.locator('#calcbody tr.spacer')).toHaveCount(2);
@@ -131,7 +141,7 @@ test.describe('Large tables', () => {
         const children = Object.entries(node).filter(([key]) => !key.startsWith('_'));
         return children.length === 0 ? 1 : children.reduce((sum, [, child]) => sum + count(child as Record<string, unknown>), 0);
       };
-      return count((history.state as { subnets: Record<string, unknown> }).subnets) ;
+      return count((history.state as { subnets: Record<string, unknown> }).subnets);
     });
     expect(leaves).toBe(513);
   });
@@ -142,9 +152,31 @@ test.describe('Large tables', () => {
     const lines = await copiedTable(page);
     // Headings, the parent network and 1,024 subnets
     expect(lines).toHaveLength(1026);
-    expect(lines[2]).toEqual(['10.0.0.0/26', '10.0.0.0', '/26', '255.255.255.192', 'RFC1918', '10.0.0.0 - 10.0.0.63', '10.0.0.1 - 10.0.0.62', '62', 'net-0', '']);
+    expect(lines[2]).toEqual([
+      '10.0.0.0/26',
+      '10.0.0.0',
+      '/26',
+      '255.255.255.192',
+      'RFC1918',
+      '10.0.0.0 - 10.0.0.63',
+      '10.0.0.1 - 10.0.0.62',
+      '62',
+      'net-0',
+      '',
+    ]);
     expect(lines[3]![8]).toBe('typed');
-    expect(lines[1025]).toEqual(['10.0.255.192/26', '10.0.255.192', '/26', '255.255.255.192', 'RFC1918', '10.0.255.192 - 10.0.255.255', '10.0.255.193 - 10.0.255.254', '62', 'net-1023', '']);
+    expect(lines[1025]).toEqual([
+      '10.0.255.192/26',
+      '10.0.255.192',
+      '/26',
+      '255.255.255.192',
+      'RFC1918',
+      '10.0.255.192 - 10.0.255.255',
+      '10.0.255.193 - 10.0.255.254',
+      '62',
+      'net-1023',
+      '',
+    ]);
   });
 
   test('a note typed before scrolling away is saved and is there on the way back', async ({ page }) => {
@@ -222,15 +254,18 @@ test.describe('Column widths', () => {
     test(`the table fits a ${width}px window with the additional columns showing`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await importDesign(page, design(6));
-        await page.locator('#toggleColumns').click();
+      await page.locator('#toggleColumns').click();
       const { table, room } = await page.evaluate(() => ({
         table: (document.getElementById('calc') as HTMLElement).getBoundingClientRect().width,
         room: ((document.getElementById('calc') as HTMLElement).parentElement as HTMLElement).clientWidth,
       }));
       expect(table).toBeLessThanOrEqual(room);
       // No text is wider than its cell
-      const spills = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#calc th, #calc td:not(.split):not(.join)')]
-        .filter(cell => cell.offsetParent !== null && cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.className || cell.id));
+      const spills = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('#calc th, #calc td:not(.split):not(.join)')]
+          .filter(cell => cell.offsetParent !== null && cell.scrollWidth > cell.clientWidth + 1)
+          .map(cell => cell.className || cell.id),
+      );
       expect(spills).toEqual([]);
     });
   }
@@ -239,11 +274,11 @@ test.describe('Column widths', () => {
     await importDesign(page, design(4));
     const noteWidth = () => page.evaluate(() => (document.querySelector('#calcbody td.note') as HTMLElement).getBoundingClientRect().right);
     const tableRight = () => page.evaluate(() => (document.getElementById('calc') as HTMLElement).getBoundingClientRect().right);
-    expect(await noteWidth()).toBeLessThan(await tableRight() - 100);
+    expect(await noteWidth()).toBeLessThan((await tableRight()) - 100);
     await page.locator('#toggleSplitJoin').click();
     // The Note column now ends the table
-    expect(Math.abs(await noteWidth() - await tableRight())).toBeLessThan(2);
+    expect(Math.abs((await noteWidth()) - (await tableRight()))).toBeLessThan(2);
     await page.locator('#toggleSplitJoin').click();
-    expect(await noteWidth()).toBeLessThan(await tableRight() - 100);
+    expect(await noteWidth()).toBeLessThan((await tableRight()) - 100);
   });
 });

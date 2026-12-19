@@ -47,8 +47,11 @@ usableFirst(address, 24);
 usableFirst(address, 24, 'DigitalOcean');
 // Every mode has rules, and a rule's smallest subnet is a real prefix length
 const smallest: Record<OperatingMode, Ipv4Prefix> = {
-    Standard: PROVIDER_RULES.Standard.smallest, AWS: PROVIDER_RULES.AWS.smallest,
-    AZURE: PROVIDER_RULES.AZURE.smallest, GCP: PROVIDER_RULES.GCP.smallest, OCI: PROVIDER_RULES.OCI.smallest,
+    Standard: PROVIDER_RULES.Standard.smallest,
+    AWS: PROVIDER_RULES.AWS.smallest,
+    AZURE: PROVIDER_RULES.AZURE.smallest,
+    GCP: PROVIDER_RULES.GCP.smallest,
+    OCI: PROVIDER_RULES.OCI.smallest,
 };
 maskText(smallest.AWS);
 

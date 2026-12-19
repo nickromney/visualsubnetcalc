@@ -119,8 +119,28 @@ function raggedDesign(family, base, leaves, maxPrefix) {
 
 /** A base network split evenly, every row in one of the palette colours (both themes' palettes). */
 function evenDesign(family, base, depth, coloured) {
-  const palette = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff', '#e6e6e6', '#ffffff',
-    '#8b3a3a', '#8b5a2b', '#8b7500', '#2e7d32', '#006064', '#1565c0', '#6a1b9a', '#880e4f', '#424242', '#616161'];
+  const palette = [
+    '#ffadad',
+    '#ffd6a5',
+    '#fdffb6',
+    '#caffbf',
+    '#9bf6ff',
+    '#a0c4ff',
+    '#bdb2ff',
+    '#ffc6ff',
+    '#e6e6e6',
+    '#ffffff',
+    '#8b3a3a',
+    '#8b5a2b',
+    '#8b7500',
+    '#2e7d32',
+    '#006064',
+    '#1565c0',
+    '#6a1b9a',
+    '#880e4f',
+    '#424242',
+    '#616161',
+  ];
   let leaf = 0;
   const build = (cidr, remaining) => {
     if (remaining === 0) {
@@ -166,14 +186,22 @@ const shots = [
   { name: 'print', design: 'ragged', print: true },
 ];
 
-const settle = page => page.evaluate(async () => {
-  await document.fonts.ready;
-  await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-});
+const settle = page =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
 
 // The page prints its own address, so it is served at the same one every run, from inside the browser
 const ORIGIN = 'http://pixels.localhost';
-const TYPES = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.png': 'image/png' };
+const TYPES = {
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.png': 'image/png',
+};
 
 async function serveFrom(context, folder) {
   await context.route('**/*', route => {
@@ -217,10 +245,14 @@ async function takeShot(browser, theme, shot, folder) {
     image = await page.screenshot({ fullPage: true, animations: 'disabled', caret: 'hide' });
   } else {
     // Instant, because the page asks for smooth scrolling
-    await page.evaluate(fraction => window.scrollTo({
-      top: Math.round((document.documentElement.scrollHeight - window.innerHeight) * fraction),
-      behavior: 'instant',
-    }), shot.scroll);
+    await page.evaluate(
+      fraction =>
+        window.scrollTo({
+          top: Math.round((document.documentElement.scrollHeight - window.innerHeight) * fraction),
+          behavior: 'instant',
+        }),
+      shot.scroll,
+    );
     await settle(page);
     image = await page.screenshot({ animations: 'disabled', caret: 'hide' });
   }
@@ -247,7 +279,8 @@ function decodePng(buffer) {
       height = body.readUInt32BE(4);
       const [depth, colourType, , , interlace] = body.subarray(8);
       channels = { 2: 3, 6: 4 }[colourType];
-      if (depth !== 8 || !channels || interlace !== 0) throw new Error(`Unsupported PNG (depth ${depth}, colour type ${colourType}, interlace ${interlace})`);
+      if (depth !== 8 || !channels || interlace !== 0)
+        throw new Error(`Unsupported PNG (depth ${depth}, colour type ${colourType}, interlace ${interlace})`);
     } else if (type === 'IDAT') {
       data.push(body);
     } else if (type === 'IEND') {
@@ -350,8 +383,10 @@ if (args.write) {
   console.log(`Wrote reference screenshots to ${referenceDir}`);
 } else {
   for (const failure of failures) console.error(`DIFFERENT: ${failure}`);
-  console.log(failures.length === 0
-    ? `Pixel check passed: ${compared} screenshots identical`
-    : `Pixel check FAILED: ${failures.length} screenshots differ (saved to bench/.out/pixels-actual)`);
+  console.log(
+    failures.length === 0
+      ? `Pixel check passed: ${compared} screenshots identical`
+      : `Pixel check FAILED: ${failures.length} screenshots differ (saved to bench/.out/pixels-actual)`,
+  );
   if (failures.length > 0) process.exitCode = 1;
 }

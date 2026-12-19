@@ -158,7 +158,9 @@ export function analyzeNetwork(tree: SubnetTree, basePrefix: number): NetworkAna
             issues.push(`Overlap detected: ${previous.cidr} overlaps with ${range.cidr}`);
         } else if (range.start > previous.end + 1) {
             const gap = range.start - previous.end - 1;
-            warnings.push(`Gap of ${gap} addresses between ${previous.cidr} and ${range.cidr} (${formatIpv4(previous.end + 1)} - ${formatIpv4(range.start - 1)})`);
+            warnings.push(
+                `Gap of ${gap} addresses between ${previous.cidr} and ${range.cidr} (${formatIpv4(previous.end + 1)} - ${formatIpv4(range.start - 1)})`,
+            );
         }
     }
 

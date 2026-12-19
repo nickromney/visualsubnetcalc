@@ -9,12 +9,15 @@ const split = (page: Page, cidr: string) =>
   page.evaluate(cidr => (document.querySelector(`td.split[data-subnet="${cidr}"]`) as HTMLElement).click(), cidr);
 
 const note = (page: Page, cidr: string, text: string) =>
-  page.evaluate(([cidr, text]) => {
-    const input = document.querySelector(`td.note input[data-subnet="${cidr}"]`) as HTMLInputElement;
-    input.value = text;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-  }, [cidr, text] as const);
+  page.evaluate(
+    ([cidr, text]) => {
+      const input = document.querySelector(`td.note input[data-subnet="${cidr}"]`) as HTMLInputElement;
+      input.value = text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    },
+    [cidr, text] as const,
+  );
 
 const importText = (page: Page, text: string) =>
   page.evaluate(text => {
@@ -22,7 +25,8 @@ const importText = (page: Page, text: string) =>
     (document.getElementById('importBtn') as HTMLElement).click();
   }, text);
 
-const design = (subnets: object) => JSON.stringify({ config_version: '2', base_network: '10.0.0.0/24', subnets: { '10.0.0.0/24': subnets } });
+const design = (subnets: object) =>
+  JSON.stringify({ config_version: '2', base_network: '10.0.0.0/24', subnets: { '10.0.0.0/24': subnets } });
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -110,7 +114,7 @@ test('a reload starts again from what history holds', async ({ page }) => {
   const reloaded = await snap(page);
   expect(reloaded.length).toBe(before.length);
   // The page writes its own design over the entry it reloads into
-  const root = await page.locator('#calcbody tr').getAttribute('aria-label') ?? '';
+  const root = (await page.locator('#calcbody tr').getAttribute('aria-label')) ?? '';
   expect(reloaded.state).toContain(`"${root}":{}`);
   await note(page, root, '');
   expect(await snap(page)).toEqual(reloaded);
@@ -122,7 +126,9 @@ test('a reload starts again from what history holds', async ({ page }) => {
 
 test('after a change of address fragment the next change replaces that entry', async ({ page }) => {
   await split(page, '10.0.0.0/24');
-  await page.evaluate(() => { window.location.hash = 'elsewhere'; });
+  await page.evaluate(() => {
+    window.location.hash = 'elsewhere';
+  });
   await expect.poll(() => page.evaluate(() => history.state)).toBeNull();
   const atFragment = await snap(page);
   await note(page, '10.0.0.0/25', 'n');

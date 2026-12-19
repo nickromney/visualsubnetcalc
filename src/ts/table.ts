@@ -73,11 +73,27 @@ const memos = new WeakMap<Element, RowMemo>();
 /** Names for the palette in main.css, shown on hover so that nobody has to tell the colours apart by eye. */
 const COLOUR_NAMES: Record<string, string> = {
     // Light theme
-    '#ffadad': 'Red', '#ffd6a5': 'Orange', '#fdffb6': 'Yellow', '#caffbf': 'Green', '#9bf6ff': 'Cyan',
-    '#a0c4ff': 'Blue', '#bdb2ff': 'Purple', '#ffc6ff': 'Pink', '#e6e6e6': 'Light grey', '#ffffff': 'White',
+    '#ffadad': 'Red',
+    '#ffd6a5': 'Orange',
+    '#fdffb6': 'Yellow',
+    '#caffbf': 'Green',
+    '#9bf6ff': 'Cyan',
+    '#a0c4ff': 'Blue',
+    '#bdb2ff': 'Purple',
+    '#ffc6ff': 'Pink',
+    '#e6e6e6': 'Light grey',
+    '#ffffff': 'White',
     // Dark theme
-    '#8b3a3a': 'Dark red', '#8b5a2b': 'Brown', '#8b7500': 'Gold', '#2e7d32': 'Dark green', '#006064': 'Teal',
-    '#1565c0': 'Dark blue', '#6a1b9a': 'Dark purple', '#880e4f': 'Magenta', '#424242': 'Dark grey', '#616161': 'Grey',
+    '#8b3a3a': 'Dark red',
+    '#8b5a2b': 'Brown',
+    '#8b7500': 'Gold',
+    '#2e7d32': 'Dark green',
+    '#006064': 'Teal',
+    '#1565c0': 'Dark blue',
+    '#6a1b9a': 'Dark purple',
+    '#880e4f': 'Magenta',
+    '#424242': 'Dark grey',
+    '#616161': 'Grey',
 };
 
 export function colourName(hex: string): string {
@@ -140,7 +156,16 @@ function collectRows(tree: SubnetTree): { rows: TableRow[]; maxDepth: number } {
                 walk(node, depth + 1, ancestor);
                 ancestor.leafCount = rows.length - ancestor.firstRow;
             } else {
-                rows.push({ cidr, network, prefix, depth, parent, note: node._note ?? '', color: safeColor(node._color ?? ''), vlan: node._vlan ?? '' });
+                rows.push({
+                    cidr,
+                    network,
+                    prefix,
+                    depth,
+                    parent,
+                    note: node._note ?? '',
+                    color: safeColor(node._color ?? ''),
+                    vlan: node._vlan ?? '',
+                });
             }
         }
     };
@@ -206,11 +231,13 @@ function additionalCellsHtml(row: TableRow, facts: SubnetFacts): string {
     const cidr = `${network}/${row.prefix}`;
     const cell = (header: string, className: string, text: string): string =>
         `<td data-subnet="${cidr}" aria-labelledby="${rowId} ${header}" class="${className} additional-column">${text}</td>`;
-    return cell('ipHeader', 'row_ip', network) +
+    return (
+        cell('ipHeader', 'row_ip', network) +
         cell('cidrHeader', 'row_cidr', `/${row.prefix}`) +
         cell('maskHeader', 'row_mask', facts.mask) +
         cell('typeHeader', 'row_type', facts.typeLabel) +
-        `<td class="row_vlan additional-column"><label><input aria-labelledby="${rowId} vlanHeader" type="text" inputmode="numeric" maxlength="4" class="form-control shadow-none p-0" value="${escapeHtml(row.vlan)}"></label></td>`;
+        `<td class="row_vlan additional-column"><label><input aria-labelledby="${rowId} vlanHeader" type="text" inputmode="numeric" maxlength="4" class="form-control shadow-none p-0" value="${escapeHtml(row.vlan)}"></label></td>`
+    );
 }
 
 function rowHtml(row: PlacedRow, mode: OperatingMode): string {
@@ -249,7 +276,10 @@ function rowHtml(row: PlacedRow, mode: OperatingMode): string {
 function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo, mode: OperatingMode): void {
     if (known.additionalColumns !== app.additionalColumns) {
         if (app.additionalColumns) {
-            tr.querySelector('td.row_address')?.insertAdjacentHTML('afterend', additionalCellsHtml(row, factsFor(row.network, row.prefix, mode)));
+            tr.querySelector('td.row_address')?.insertAdjacentHTML(
+                'afterend',
+                additionalCellsHtml(row, factsFor(row.network, row.prefix, mode)),
+            );
         } else {
             for (const cell of tr.querySelectorAll('td.additional-column')) cell.remove();
         }
@@ -313,8 +343,17 @@ function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: Operat
     const table = byId('calc');
     const mutateColumns = table.classList.contains('split-join-hidden') ? 0 : maxDepth;
 
-    let address = 0, ip = 0, mask = 0, type = 0, hosts = 0, prefixDigits = 0;
-    let rangeFull = 0, rangeWord = 0, usableFull = 0, usableWord = 0, usableWraps = false;
+    let address = 0,
+        ip = 0,
+        mask = 0,
+        type = 0,
+        hosts = 0,
+        prefixDigits = 0;
+    let rangeFull = 0,
+        rangeWord = 0,
+        usableFull = 0,
+        usableWord = 0,
+        usableWraps = false;
     for (const row of rows) {
         const facts = factsFor(row.network, row.prefix, mode);
         if (row.cidr.length > address) address = row.cidr.length;
@@ -366,9 +405,10 @@ function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: Operat
     // less, and never less than NOTE_MIN_REM. Until the room has been measured it has its share of the table.
     const others = `${ch}ch + ${rem}rem + ${columns.length * 2}px`;
     const share = notesShare(maxDepth);
-    const note = roomForTable === null
-        ? `${share}%`
-        : `max(${NOTE_MIN_REM}rem, min(${roomForTable * share / 100}px, calc(${roomForTable}px - (${others}))))`;
+    const note =
+        roomForTable === null
+            ? `${share}%`
+            : `max(${NOTE_MIN_REM}rem, min(${(roomForTable * share) / 100}px, calc(${roomForTable}px - (${others}))))`;
     html += `<col style="width: ${note}">` + `<col style="width: ${MUTATE_COLUMN_REM}rem">`.repeat(mutateColumns);
     const minWidth = `calc(${others} + ${NOTE_MIN_REM}rem)`;
 
@@ -559,7 +599,8 @@ function draw(designChanged: boolean): void {
         if (rowPitch === null) {
             const first = tbody.firstElementChild;
             const last = tbody.lastElementChild;
-            if (first && last && end > start) rowPitch = (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / (end - start);
+            if (first && last && end > start)
+                rowPitch = (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / (end - start);
         }
         // A spacer spans the columns that show. Counting a row's cells would count hidden Split and Join cells too.
         if (start > 0) {

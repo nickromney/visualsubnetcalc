@@ -7,18 +7,23 @@ async function setNetwork(page, network, size) {
 }
 
 test.describe('Fixes made with the speed work', () => {
-  test.beforeEach(async ({ page }) => { await page.goto('/'); });
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+  });
 
   test('loads nothing from another site', async ({ page }) => {
     const others: string[] = [];
-    page.on('request', (r) => { if (!r.url().startsWith('https://localhost:8443/') && !r.url().startsWith('data:')) others.push(r.url()); });
+    page.on('request', r => {
+      if (!r.url().startsWith('https://localhost:8443/') && !r.url().startsWith('data:')) others.push(r.url());
+    });
     await page.reload({ waitUntil: 'networkidle' });
     expect(others).toEqual([]);
   });
 
   test('every icon in use has a local image', async ({ page }) => {
-    const missing = await page.$$eval('i.bi', (icons) =>
-      icons.filter((i) => !getComputedStyle(i).getPropertyValue('--icon')).map((i) => i.className));
+    const missing = await page.$$eval('i.bi', icons =>
+      icons.filter(i => !getComputedStyle(i).getPropertyValue('--icon')).map(i => i.className),
+    );
     expect(missing).toEqual([]);
   });
 
@@ -52,7 +57,15 @@ test.describe('Fixes made with the speed work', () => {
     const labels = await page.evaluate(async () => {
       // @ts-ignore served by the page
       const { addressTypeLabel } = await import('/js/net/ipv4.js');
-      const blocks: [string, number][] = [['10.0.0.0', 7], ['10.0.0.0', 8], ['0.0.0.0', 0], ['192.168.0.0', 15], ['198.18.0.0', 15], ['198.16.0.0', 12], ['8.0.0.0', 8]];
+      const blocks: [string, number][] = [
+        ['10.0.0.0', 7],
+        ['10.0.0.0', 8],
+        ['0.0.0.0', 0],
+        ['192.168.0.0', 15],
+        ['198.18.0.0', 15],
+        ['198.16.0.0', 12],
+        ['8.0.0.0', 8],
+      ];
       return blocks.map(([ip, prefix]) => addressTypeLabel(ip, prefix));
     });
     expect(labels).toEqual(['Mixed', 'RFC1918', 'Mixed', 'Mixed', 'RFC2544', 'Mixed', 'Public']);

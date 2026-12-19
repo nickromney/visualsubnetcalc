@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('Dialogs, menu, panels and tooltips', () => {
-  test.beforeEach(async ({ page }) => { await page.goto('/'); });
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/');
+  });
 
   test('the Tools menu works from the keyboard and closes on an outside click', async ({ page }) => {
     const tools = page.getByRole('button', { name: 'Tools' });
