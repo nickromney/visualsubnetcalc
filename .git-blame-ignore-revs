@@ -1,0 +1,5 @@
+# Commits that git blame should look past. GitHub reads this file by itself.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the TypeScript, tests and scripts with Biome
+88e66f6bbb1341b19b0c37b351e18f4536938bb2
