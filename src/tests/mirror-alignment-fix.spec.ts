@@ -75,7 +75,7 @@ test.describe('Mirror Network Alignment Validation', () => {
       { source: '10.0.0.0', size: '24', validMirror: '10.1.0.0', invalidMirror: '10.1.0.128' },
       { source: '192.168.0.0', size: '16', validMirror: '172.16.0.0', invalidMirror: '172.16.1.0' },
       { source: '10.0.0.0', size: '8', validMirror: '172.0.0.0', invalidMirror: '172.1.0.0' },
-      { source: '10.128.0.0', size: '9', validMirror: '10.0.0.0', invalidMirror: '10.64.0.0' }
+      { source: '10.128.0.0', size: '9', validMirror: '10.0.0.0', invalidMirror: '10.64.0.0' },
     ];
 
     for (const testCase of testCases) {

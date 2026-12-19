@@ -55,11 +55,14 @@ test.describe('Subnet Request Format Tests', () => {
 
   test('should handle edge cases in subnet naming', async ({ page }) => {
     // Test with various subnet name formats
-    await page.fill('#subnetRequests', `test-subnet-1 /24
+    await page.fill(
+      '#subnetRequests',
+      `test-subnet-1 /24
 subnet_with_underscore 25
 subnet.with.dots /26
 UPPERCASE-SUBNET 27
-subnet-123-numbers /28`);
+subnet-123-numbers /28`,
+    );
 
     await page.click('#btn_auto_allocate');
     await page.waitForTimeout(1000);

@@ -76,7 +76,7 @@ test.describe('Auto-Allocation Alignment Tests', () => {
     // /25 boundaries are at .0, .128
     await expect(page.locator('#allocation_results')).toContainText('subnet1: 10.0.0.0/27');
     await expect(page.locator('#allocation_results')).toContainText('subnet2: 10.0.0.128/27'); // Next /25 boundary
-    await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/27');   // Next /25 boundary
+    await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/27'); // Next /25 boundary
   });
 
   test('should handle alignment with padding correctly', async ({ page }) => {

@@ -29,7 +29,6 @@ test('Prevent Go on Bad Input', async ({ page }) => {
   await expect(page.locator('#notifyModalDescription')).toContainText('Please correct the errors in the form!');
 });
 
-
 test('Network Boundary Correction', async ({ page }) => {
   await page.goto('/');
   const networkAddress = page.getByRole('textbox', { name: 'Network Address' });
@@ -39,7 +38,9 @@ test('Network Boundary Correction', async ({ page }) => {
   await page.getByLabel('Network Size').fill('20');
   await page.getByRole('button', { name: 'Go' }).click();
   await expect(page.locator('#notifyModalLabel')).toContainText('Warning!');
-  await expect(page.locator('#notifyModalDescription')).toContainText('Your network input is not on a network boundary for this network size. It has been automatically changed:');
+  await expect(page.locator('#notifyModalDescription')).toContainText(
+    'Your network input is not on a network boundary for this network size. It has been automatically changed:',
+  );
   await expect(page.locator('#notifyModalDescription')).toContainText('123.45.67.89 -> 123.45.64.0');
   await page.getByLabel('Warning!').getByLabel('Close').click();
   await expect(page.getByRole('textbox', { name: 'Network Address' })).toHaveValue('123.45.64.0');

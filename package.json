@@ -10,11 +10,15 @@
     "setup:certs": "mkdir -p certs; mkcert -cert-file certs/cert.pem -key-file certs/cert.key localhost 127.0.0.1",
     "start": "node scripts/serve.mjs dist",
     "local-secure-start": "node scripts/serve.mjs dist --port 8443 --cert certs/cert.pem --key certs/cert.key",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings src/ts src/tests scripts bench tests playwright.config.ts && biome check --diagnostic-level=warn --error-on-warnings",
+    "format": "biome format --write"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.2",
     "@types/node": "^26.6.12",
+    "oxlint": "1.97.0",
     "typescript": "^7.0.2"
   }
 }

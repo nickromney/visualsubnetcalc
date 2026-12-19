@@ -14,7 +14,8 @@ test.describe('Auto-Allocation New Features', () => {
     if (isCollapsed) {
       await page.click('[data-bs-target="#autoAllocationBody"]');
       await page.waitForSelector('#autoAllocationBody.show');
-    }  });
+    }
+  });
 
   test.describe('Sort Order Options', () => {
     test('should preserve input order by default', async ({ page }) => {
@@ -111,7 +112,7 @@ test.describe('Auto-Allocation New Features', () => {
       // - The /24 will align to /24 boundary
       await expect(page.locator('#allocation_results')).toContainText('subnet1: 10.0.0.0/26');
       await expect(page.locator('#allocation_results')).toContainText('subnet2: 10.0.0.128/26'); // After /26 padding
-      await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/26');   // After /26 padding
+      await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/26'); // After /26 padding
       await expect(page.locator('#allocation_results')).toContainText('subnet4: 10.0.1.128/26'); // After /26 padding
       // After subnet4 + /26 padding = 10.0.2.0, which is already /24 aligned
       await expect(page.locator('#allocation_results')).toContainText('large: 10.0.2.0/24');

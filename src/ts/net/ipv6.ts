@@ -14,7 +14,8 @@ const ALL_ONES = (1n << 128n) - 1n;
 // --- Text ------------------------------------------------------------------------------------------
 
 const GROUP = /^[0-9a-f]{1,4}$/i;
-const DOTTED_TAIL = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const DOTTED_TAIL =
+    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
 /** One side of a "::", as 16-bit groups. A dotted IPv4 tail counts as two groups and is allowed last only. */
 function readGroups(text: string, mayEndDotted: boolean): number[] | null {
@@ -38,6 +39,20 @@ function readGroups(text: string, mayEndDotted: boolean): number[] | null {
  * optional dotted IPv4 tail. Zone ids such as %eth0 are not addresses and are rejected.
  */
 export function parseIpv6(text: string): Ipv6 | null {
+    const known = PARSED.get(text);
+    if (known !== undefined) return known;
+    const address = readIpv6(text);
+    // Past this many texts the table starts again: typed text and a big design must not grow it for ever
+    if (PARSED.size >= PARSED_LIMIT) PARSED.clear();
+    PARSED.set(text, address);
+    return address;
+}
+
+/** What parseIpv6 answered before, malformed text included. The same address is read many times: to check it, to sort it, to draw it. */
+const PARSED = new Map<string, Ipv6 | null>();
+const PARSED_LIMIT = 32768;
+
+function readIpv6(text: string): Ipv6 | null {
     const gap = text.indexOf('::');
     let groups: number[];
     if (gap === -1) {
@@ -88,12 +103,17 @@ export function formatIpv6(address: bigint): string {
         }
     }
     if (bestLength < 2) return groups.map(hex).join(':');
-    return `${groups.slice(0, bestStart).map(hex).join(':')}::${groups.slice(bestStart + bestLength).map(hex).join(':')}`;
+    return `${groups.slice(0, bestStart).map(hex).join(':')}::${groups
+        .slice(bestStart + bestLength)
+        .map(hex)
+        .join(':')}`;
 }
 
 /** All eight groups with their leading zeros, for reading bit boundaries off the text. */
 export function expandIpv6(address: bigint): string {
-    return groupsOf(address).map(group => hex(group).padStart(4, '0')).join(':');
+    return groupsOf(address)
+        .map(group => hex(group).padStart(4, '0'))
+        .join(':');
 }
 
 // --- Subnets -----------------------------------------------------------------------------------------
@@ -129,8 +149,19 @@ export function addressCountText(prefix: number): string {
 // --- Address types -------------------------------------------------------------------------------------
 
 export type Ipv6AddressType =
-    | 'unspecified' | 'loopback' | 'ipv4-mapped' | 'nat64' | 'documentation' | 'benchmarking' | 'six-to-four'
-    | 'unique-local' | 'link-local' | 'multicast' | 'global' | 'reserved' | 'mixed';
+    | 'unspecified'
+    | 'loopback'
+    | 'ipv4-mapped'
+    | 'nat64'
+    | 'documentation'
+    | 'benchmarking'
+    | 'six-to-four'
+    | 'unique-local'
+    | 'link-local'
+    | 'multicast'
+    | 'global'
+    | 'reserved'
+    | 'mixed';
 
 interface Ipv6Block {
     first: Ipv6;
@@ -146,17 +177,17 @@ function block(cidr: Cidr): Ipv6Block {
 
 /** The IANA special-purpose blocks a network designer meets, narrowest first. */
 const SPECIAL_RANGES: readonly (readonly [Ipv6AddressType, Ipv6Block])[] = [
-    ['unspecified', block('::/128')],          // RFC 4291
-    ['loopback', block('::1/128')],            // RFC 4291
-    ['ipv4-mapped', block('::ffff:0:0/96')],   // RFC 4291
-    ['nat64', block('64:ff9b::/96')],          // RFC 6052
-    ['benchmarking', block('2001:2::/48')],    // RFC 5180, as 198.18.0.0/15 is for IPv4
+    ['unspecified', block('::/128')], // RFC 4291
+    ['loopback', block('::1/128')], // RFC 4291
+    ['ipv4-mapped', block('::ffff:0:0/96')], // RFC 4291
+    ['nat64', block('64:ff9b::/96')], // RFC 6052
+    ['benchmarking', block('2001:2::/48')], // RFC 5180, as 198.18.0.0/15 is for IPv4
     ['documentation', block('2001:db8::/32')], // RFC 3849
-    ['documentation', block('3fff::/20')],     // RFC 9637
-    ['six-to-four', block('2002::/16')],       // RFC 3056
-    ['unique-local', block('fc00::/7')],       // RFC 4193
-    ['link-local', block('fe80::/10')],        // RFC 4291
-    ['multicast', block('ff00::/8')],          // RFC 4291
+    ['documentation', block('3fff::/20')], // RFC 9637
+    ['six-to-four', block('2002::/16')], // RFC 3056
+    ['unique-local', block('fc00::/7')], // RFC 4193
+    ['link-local', block('fe80::/10')], // RFC 4291
+    ['multicast', block('ff00::/8')], // RFC 4291
 ];
 
 /** RFC 4291 section 2.4: everything IANA hands out for the public internet is inside 2000::/3. */
@@ -173,10 +204,19 @@ export function addressType(network: Ipv6, prefix: number): Ipv6AddressType {
 }
 
 const ADDRESS_TYPE_LABELS: Record<Ipv6AddressType, string> = {
-    'unspecified': 'Unspecified', 'loopback': 'Loopback', 'ipv4-mapped': 'IPv4-mapped', 'nat64': 'NAT64',
-    'documentation': 'Documentation', 'benchmarking': 'Benchmarking', 'six-to-four': '6to4', 'unique-local': 'Unique local',
-    'link-local': 'Link-local', 'multicast': 'Multicast', 'global': 'Global', 'reserved': 'Reserved',
-    'mixed': 'Mixed',
+    unspecified: 'Unspecified',
+    loopback: 'Loopback',
+    'ipv4-mapped': 'IPv4-mapped',
+    nat64: 'NAT64',
+    documentation: 'Documentation',
+    benchmarking: 'Benchmarking',
+    'six-to-four': '6to4',
+    'unique-local': 'Unique local',
+    'link-local': 'Link-local',
+    multicast: 'Multicast',
+    global: 'Global',
+    reserved: 'Reserved',
+    mixed: 'Mixed',
 };
 
 // --- The family the page uses ----------------------------------------------------------------------------

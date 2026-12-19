@@ -52,7 +52,7 @@ class LocalGatePolicy(unittest.TestCase):
     def test_ci_guards_are_set_for_actual_build_and_test_and_server_is_required(self):
         result = self.run_hook()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.marker.read_text().splitlines(), ['run build|true|', 'test|true|'])
+        self.assertEqual(self.marker.read_text().splitlines(), ['run lint|true|', 'run build|true|', 'test|true|'])
 
     def test_failed_node_check_stops_before_build(self):
         self.tool('node', 'exit 25')

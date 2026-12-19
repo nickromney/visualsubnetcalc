@@ -364,6 +364,45 @@ body:has(dialog[open]) {
 
 #calc {
     vertical-align: middle;
+    /* table.ts sets the column widths, so the browser does not have to measure every cell */
+    table-layout: fixed;
+}
+
+#calc col {
+    background: none;
+}
+
+/* A large design is drawn a window of rows at a time (table.ts). Its rows are all one height, so that the
+   rows not drawn can be allowed for, and its text stays on one line so that no row grows taller. */
+#calc.one-line > tbody > tr {
+    height: 2.75rem;
+}
+
+#calc.one-line > tbody > tr > td {
+    white-space: nowrap;
+}
+
+#calc > tbody > tr.spacer,
+#calc > tbody > tr.spacer > td {
+    height: 0;
+    padding: 0;
+    border: 0;
+}
+
+@media print {
+    /* Split and Join are not printed, and the browser fits the columns to the page */
+    #calc {
+        table-layout: auto;
+        min-width: 0 !important;
+    }
+
+    #calc col {
+        width: auto !important;
+    }
+
+    #calc .note {
+        width: 30%;
+    }
 }
 
 #calc>tbody>tr>td, #calc>tbody>tr>th, #calc>tfoot>tr>td, #calc>tfoot>tr>th, #calc>thead>tr>td, #calc>thead>tr>th {
@@ -608,4 +647,265 @@ body:has(dialog[open]) {
     .family-switch {
         display: none;
     }
+}
+
+/* While the palette is open a click on a row colours it, so the address is not a link then */
+.choosing-colour #calcbody .row_address a {
+    pointer-events: none;
+}
+
+/* --- The CIDR page (cidr.html, ts/cidr.ts) --- */
+:root[data-family="cidr"] {
+    --family-accent: #6a1b9a;
+}
+
+.cidr-page {
+    max-width: 68rem;
+    margin: 3rem auto 2rem;
+    text-align: center;
+}
+
+.cidr-bits {
+    /* The four colours cidr.xyz gives the octets, and its grey for the prefix and the host bits */
+    --hue-0: #c084fc;
+    --hue-1: #f87171;
+    --hue-2: #4ade80;
+    --hue-3: #facc15;
+    --hue-off: #cbd5e1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 1.5rem 0.5rem;
+    margin: 2.5rem 0 2rem;
+}
+
+.cidr-prefix-group {
+    display: flex;
+    gap: 0.5rem;
+    white-space: nowrap;
+}
+
+.cidr-hue-0 { --hue: var(--hue-0); }
+.cidr-hue-1 { --hue: var(--hue-1); }
+.cidr-hue-2 { --hue: var(--hue-2); }
+.cidr-hue-3 { --hue: var(--hue-3); }
+
+.cidr-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.cidr-group-value,
+.cidr-prefix {
+    width: 5rem;
+    margin-bottom: 1.5rem;
+    padding: 1rem 0.25rem;
+    border: 0;
+    border-radius: 0.5rem;
+    font-family: inherit;
+    background-color: var(--hue);
+    color: #111827;
+    font-size: 2rem;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.cidr-separator {
+    padding-top: 1rem;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.5;
+}
+
+.cidr-prefix {
+    --hue: var(--hue-off);
+}
+
+.cidr-group-value:focus,
+.cidr-prefix:focus {
+    outline: 3px solid var(--bs-body-color);
+    outline-offset: 2px;
+}
+
+/* Not a value the box can hold: the block keeps its last good value until it is */
+.cidr-group-value.is-invalid,
+.cidr-prefix.is-invalid {
+    outline: 3px dashed var(--bs-form-invalid-color, #dc3545);
+    outline-offset: 2px;
+    text-decoration: underline wavy;
+}
+
+.cidr-error {
+    color: var(--bs-form-invalid-color, #dc3545);
+}
+
+.cidr-examples {
+    margin: 0 0 2.5rem;
+}
+
+.cidr-examples .btn[aria-pressed="true"] {
+    background-color: var(--family-accent);
+    border-color: var(--family-accent);
+    color: #ffffff;
+}
+
+.cidr-group-bits {
+    display: flex;
+}
+
+.cidr-bit {
+    display: inline-block;
+    width: 1.5rem;
+    margin-left: -1px;
+    padding: 0.25rem 0;
+    border: 1px solid #374151;
+    border-radius: 0;
+    background-color: var(--hue-off, #cbd5e1);
+    color: #111827;
+    font-family: inherit;
+    line-height: 1.3;
+    text-align: center;
+}
+
+.cidr-bit.network {
+    background-color: var(--hue, #c084fc);
+}
+
+button.cidr-bit:hover,
+button.cidr-bit:focus-visible {
+    position: relative;
+    outline: 2px solid var(--bs-body-color);
+    outline-offset: 1px;
+}
+
+/* 128 bits: smaller, so that four groups fit on a line */
+.cidr-bits-wide {
+    gap: 1.25rem 0.5rem;
+}
+
+.cidr-bits-wide .cidr-group-value,
+.cidr-bits-wide .cidr-prefix,
+.cidr-bits-wide .cidr-separator {
+    margin-bottom: 0.75rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 1.5rem;
+}
+
+.cidr-bits-wide .cidr-bit {
+    width: 0.95rem;
+    padding: 0.125rem 0;
+    font-size: 0.6875rem;
+}
+
+.cidr-prefix-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.cidr-prefix-end {
+    font-family: var(--bs-font-monospace);
+    color: var(--bs-secondary-color);
+}
+
+.cidr-slider {
+    flex: 0 1 32rem;
+    accent-color: var(--family-accent);
+}
+
+.cidr-key {
+    margin: 1rem 0 1rem;
+    color: var(--bs-secondary-color);
+}
+
+.cidr-key .cidr-bit {
+    margin: 0 0.375rem 0 1.25rem;
+    border-radius: 0.25rem;
+}
+
+.cidr-key .cidr-bit:first-child {
+    margin-left: 0;
+}
+
+.cidr-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+    gap: 2.25rem 1rem;
+    margin: 0 0 3rem;
+}
+
+/* The value above its name, as cidr.xyz has it */
+.cidr-card {
+    display: flex;
+    flex-direction: column-reverse;
+}
+
+.cidr-card dt {
+    font-family: var(--bs-font-sans-serif);
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--bs-secondary-color);
+}
+
+.cidr-card dd {
+    margin: 0;
+    font-size: 1.125rem;
+}
+
+/* An IPv6 range is two long addresses */
+.cidr-bits-wide ~ .cidr-cards {
+    grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+}
+
+.cidr-about {
+    max-width: 44rem;
+    margin: 0 auto 0.75rem;
+    color: var(--bs-secondary-color);
+}
+
+.cidr-slider {
+    min-width: 0;
+}
+
+/* A phone: two octets to a line */
+@media (max-width: 40rem) {
+    .cidr-page {
+        margin-top: 1.5rem;
+    }
+
+    .cidr-bits {
+        gap: 1rem 0.25rem;
+    }
+
+    .cidr-bit {
+        width: 1.2rem;
+    }
+
+    .cidr-group-value,
+    .cidr-prefix,
+    .cidr-separator {
+        margin-bottom: 0.75rem;
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+        font-size: 1.5rem;
+    }
+
+    .cidr-group-value,
+    .cidr-prefix {
+        width: 4rem;
+    }
+
+    .cidr-key .cidr-bit {
+        margin-left: 0.5rem;
+    }
+}
+
+/* The calculator's table needs 576px. This page fits a phone. */
+:root[data-family="cidr"] .container-xxl {
+    min-width: 0;
 }

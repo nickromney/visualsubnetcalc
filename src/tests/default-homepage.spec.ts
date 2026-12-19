@@ -17,5 +17,3 @@ test('Default Homepage Rendering', async ({ page }) => {
   await expect(page.getByRole('row', { name: '10.0.0.0/16' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.getByLabel('Change Colours').locator('span')).toContainText('Change Colours »');
 });
-
-

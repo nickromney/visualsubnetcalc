@@ -10,13 +10,18 @@ let folder;
 let server;
 
 // http.request sends the path as written; fetch would tidy away the `..` these tests need.
-const get = (path, method = 'GET') => new Promise((resolve, reject) => {
-  request({ host: '127.0.0.1', port: server.address().port, path, method }, (response) => {
-    let body = '';
-    response.on('data', (chunk) => { body += chunk; });
-    response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body }));
-  }).on('error', reject).end();
-});
+const get = (path, method = 'GET') =>
+  new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port: server.address().port, path, method }, response => {
+      let body = '';
+      response.on('data', chunk => {
+        body += chunk;
+      });
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body }));
+    })
+      .on('error', reject)
+      .end();
+  });
 
 before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'serve-test-'));

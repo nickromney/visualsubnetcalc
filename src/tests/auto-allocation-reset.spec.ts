@@ -39,9 +39,9 @@ aks-apps /24`;
     await expect(page.locator('#allocation_results .alert-success')).toBeVisible();
 
     // Count subnets with notes (excluding spare) - should be 5
-    let notedSubnets = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-      inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length
-    );
+    let notedSubnets = await page
+      .locator('input[data-subnet]')
+      .evaluateAll(inputs => inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length);
     expect(notedSubnets).toBe(5);
 
     // Now change padding to /28 and re-allocate
@@ -53,9 +53,9 @@ aks-apps /24`;
     await expect(page.locator('#allocation_results .alert-success')).toBeVisible();
 
     // Count subnets with notes again (excluding spare) - should still be 5, not duplicates
-    notedSubnets = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-      inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length
-    );
+    notedSubnets = await page
+      .locator('input[data-subnet]')
+      .evaluateAll(inputs => inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length);
     expect(notedSubnets).toBe(5);
 
     // Verify no duplicates - each subnet name should appear exactly once
@@ -115,11 +115,9 @@ aks-apps /24`;
     await page.waitForTimeout(1000);
 
     // Check that we have the new subnets, not the old ones
-    const subnetNames = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-      inputs
-        .filter(input => input.value && input.value.trim() !== '')
-        .map(input => input.value)
-    );
+    const subnetNames = await page
+      .locator('input[data-subnet]')
+      .evaluateAll(inputs => inputs.filter(input => input.value && input.value.trim() !== '').map(input => input.value));
 
     expect(subnetNames).toContain('new-subnet1');
     expect(subnetNames).toContain('new-subnet2');
@@ -154,17 +152,17 @@ aks-apps /24`;
       await page.waitForTimeout(1000);
 
       // Count allocated subnets (excluding spare) - should always be 3
-      const count = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-        inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length
-      );
+      const count = await page
+        .locator('input[data-subnet]')
+        .evaluateAll(inputs => inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).length);
       expect(count).toBe(3);
 
       // Verify no duplicates
-      const notes = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-        inputs
-          .filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)'))
-          .map(input => input.value)
-      );
+      const notes = await page
+        .locator('input[data-subnet]')
+        .evaluateAll(inputs =>
+          inputs.filter(input => input.value && input.value.trim() !== '' && !input.value.includes('(spare)')).map(input => input.value),
+        );
       const uniqueNotes = [...new Set(notes)];
       expect(notes.length).toBe(uniqueNotes.length);
     }

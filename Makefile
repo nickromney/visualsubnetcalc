@@ -28,6 +28,10 @@ node_modules/.package-lock.json: package.json package-lock.json
 	npm ci
 	@touch $@
 
+.PHONY: lint
+lint: node_modules/.package-lock.json ## Lint the TypeScript and scripts with oxlint and Biome
+	npm run lint
+
 .PHONY: clean
 clean: ## Delete test reports and results
 	rm -rf playwright-report test-results blob-report

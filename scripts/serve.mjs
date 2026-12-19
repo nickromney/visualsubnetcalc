@@ -63,9 +63,7 @@ export function serve(folder, { port = 8080, cert, key } = {}) {
     }
   };
 
-  const server = cert && key
-    ? https.createServer({ cert: readFileSync(cert), key: readFileSync(key) }, handle)
-    : http.createServer(handle);
+  const server = cert && key ? https.createServer({ cert: readFileSync(cert), key: readFileSync(key) }, handle) : http.createServer(handle);
   return new Promise((done, fail) => {
     server.once('error', fail);
     server.listen(port, '127.0.0.1', () => done(server));

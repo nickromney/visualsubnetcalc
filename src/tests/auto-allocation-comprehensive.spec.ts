@@ -62,7 +62,10 @@ AzureFirewallSubnet /26`;
         // Skip duplicate check for spare subnets since there can be multiple
         if (!value.includes('(spare)')) {
           // Check that this note hasn't been used before
-          expect(subnetNotes[value], `Duplicate allocation found: ${value} appears in both ${subnetNotes[value]} and ${subnet}`).toBeUndefined();
+          expect(
+            subnetNotes[value],
+            `Duplicate allocation found: ${value} appears in both ${subnetNotes[value]} and ${subnet}`,
+          ).toBeUndefined();
           subnetNotes[value] = subnet;
         }
       }
@@ -75,7 +78,7 @@ AzureFirewallSubnet /26`;
       'aks-app',
       'aks-ingress',
       'aks-system',
-      'app-gw'
+      'app-gw',
     ]);
   });
 
@@ -111,11 +114,9 @@ db-tier /27`;
     await expect(page.locator('#allocation_results')).toContainText('db-tier: 10.0.0.224/27'); // After /28 padding from app-tier
 
     // Verify no duplicates (excluding spare subnets which can have multiple entries)
-    const notes = await page.locator('input[data-subnet]').evaluateAll(inputs =>
-      inputs
-        .map(input => input.value)
-        .filter(v => v && v.trim() !== '' && !v.includes('(spare)'))
-    );
+    const notes = await page
+      .locator('input[data-subnet]')
+      .evaluateAll(inputs => inputs.map(input => input.value).filter(v => v && v.trim() !== '' && !v.includes('(spare)')));
 
     const uniqueNotes = [...new Set(notes)];
     expect(notes.length).toBe(uniqueNotes.length);
@@ -209,7 +210,7 @@ tiny /29`;
         if (input.value && input.value.trim() !== '') {
           result.push({
             subnet: input.dataset.subnet,
-            name: input.value
+            name: input.value,
           });
         }
       });
@@ -263,7 +264,7 @@ subnet5 /28`;
             ip: ip,
             size: parseInt(size),
             name: input.value,
-            cidr: input.dataset.subnet
+            cidr: input.dataset.subnet,
           });
         }
       });
@@ -295,7 +296,7 @@ subnet5 /28`;
         const size2 = Math.pow(2, 32 - subnet2.size);
 
         // Check that subnets don't overlap
-        const overlap = !((ip1Int + size1 <= ip2Int) || (ip2Int + size2 <= ip1Int));
+        const overlap = !(ip1Int + size1 <= ip2Int || ip2Int + size2 <= ip1Int);
         expect(overlap, `${subnet1.cidr} and ${subnet2.cidr} overlap!`).toBe(false);
       }
     }

@@ -29,6 +29,7 @@ cat <<'EOF'
 Visual Subnet Calculator pre-push local CI gate
 
 Running:
+  npm run lint
   npm run build
   npm test
 
@@ -42,7 +43,9 @@ unset NO_SERVER
 env -u VIRTUAL_ENV uv run --locked python tests/test_browser_ci_guards.py
 failed_gate=""
 
-if ! npm run build; then
+if ! npm run lint; then
+  failed_gate="npm run lint"
+elif ! npm run build; then
   failed_gate="npm run build"
 elif ! npm test; then
   failed_gate="npm test"
@@ -53,4 +56,4 @@ if [[ -n "${failed_gate}" ]]; then
   exit 1
 fi
 
-hook_ok "pre-push gate passed: npm run build && npm test"
+hook_ok "pre-push gate passed: npm run lint && npm run build && npm test"

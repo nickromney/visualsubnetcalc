@@ -142,6 +142,7 @@
         <nav class="family-switch" aria-label="Address family">
           <a href="/" aria-current="page">IPv4</a>
           <a href="/ipv6">IPv6</a>
+          <a href="/cidr">CIDR</a>
         </nav>
       </header>
       <div class="alert alert-primary alert-dismissible show mt-3" role="alert">
@@ -521,7 +522,7 @@
             <th
               aria-label="Note"
               id="noteHeader"
-              colspan="100%"
+              colspan="2"
               style="display: table-cell"
             >
               Note
@@ -540,21 +541,6 @@
             <td aria-labelledby="subnetHeader" class="row_address">
               Loading...
             </td>
-            <td
-              aria-labelledby="ipHeader"
-              class="row_ip additional-column"
-              style="display: none"
-            ></td>
-            <td
-              aria-labelledby="cidrHeader"
-              class="row_cidr additional-column"
-              style="display: none"
-            ></td>
-            <td
-              aria-labelledby="maskHeader"
-              class="row_mask additional-column"
-              style="display: none"
-            ></td>
             <td aria-labelledby="rangeHeader" class="row_range"></td>
             <td aria-labelledby="useableHeader" class="row_usable"></td>
             <td aria-labelledby="hostsHeader" class="row_hosts"></td>
@@ -569,7 +555,7 @@
             <td
               aria-labelledby="splitHeader"
               rowspan="1"
-              colspan="13"
+              colspan="1"
               class="split rotate"
             >
               <span></span>

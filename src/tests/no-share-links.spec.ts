@@ -12,7 +12,9 @@ test('an old share link explains itself and leaves a working page', async ({ pag
 });
 
 for (const text of [
-  'not json', '{}', 'null',
+  'not json',
+  '{}',
+  'null',
   '{"config_version":"2","base_network":"10.0.0.0/16"}',
   '{"config_version":"2","base_network":"10.0.0.0/16","subnets":{}}',
   '{"config_version":"1","subnets":{}}',

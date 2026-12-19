@@ -91,9 +91,11 @@ export default defineConfig({
   ],
 
   /* Run your local dev server before starting the tests */
-  webServer: process.env.NO_SERVER ? undefined : {
-    command: 'npm run build && bash scripts/test-webserver.sh',
-    port: 8443,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: process.env.NO_SERVER
+    ? undefined
+    : {
+        command: 'npm run build && bash scripts/test-webserver.sh',
+        port: 8443,
+        reuseExistingServer: !process.env.CI,
+      },
 });
