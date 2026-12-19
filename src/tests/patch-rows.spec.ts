@@ -94,6 +94,9 @@ test.describe('Patched rows', () => {
     await row.locator('td.row_vlan input').fill('abc');
     await row.locator('td.row_vlan input').blur();
     await expect(row.locator('td.row_vlan input')).toHaveClass(/is-invalid/);
+    // Hidden columns have no cells, so showing them again draws the VLAN from the design
+    await page.locator('#toggleColumns').click();
+    await expect(row.locator('td.additional-column')).toHaveCount(0);
     await page.locator('#toggleColumns').click();
     await expect(row.locator('td.row_vlan input')).toHaveValue('1');
     await expect(row.locator('td.row_vlan input')).not.toHaveClass(/is-invalid/);

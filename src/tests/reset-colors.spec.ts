@@ -142,7 +142,7 @@ test.describe('Reset Colors Functionality', () => {
 
         await page.click('#palette_picker_2');
         const firstRow = await page.locator('#calcbody tr').first();
-        await firstRow.locator('.row_address').click();
+        await firstRow.locator('.row_range').click(); // the address cell is all link
         await page.waitForTimeout(200);
 
         await page.click('#palette_picker_5');

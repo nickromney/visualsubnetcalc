@@ -8,7 +8,7 @@ import { isVlanId,
 import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js';
 import { cidrParts, toCidr, type Cidr, type OperatingMode, type SubnetFacts } from './net/family.js';
 import { app, family } from './state.js';
-import { colourName, forgetRow, renderTable } from './table.js';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js';
 import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js';
 
 /** How long a button says "Copied!" or "Reset!", and how long typing pauses before a note is saved. */
@@ -355,11 +355,14 @@ document.addEventListener('keydown', event => {
             break;
         }
         case 'escape': {
-            // The outermost join on the focused row, or failing that the last one in the table
-            const joinCell = [...(app.focusedRow ?? document).querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]')].at(-1)
-                ?? [...document.querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]')].at(-1);
-            if (joinCell) {
-                joinCell.click();
+            // The outermost join that starts on the focused row, or failing that the last one in the table.
+            // Not every row is drawn in a large table, so the last one comes from the design.
+            const joinCell = [...(app.focusedRow?.querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]:not(.carried)') ?? [])].at(-1);
+            const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
+            if (subnet !== undefined) {
+                join(subnet);
+                renderTable();
+                updateBrowserHistory();
                 event.preventDefault();
             }
             break;
@@ -458,7 +461,7 @@ calcBody.addEventListener('click', event => {
     // Links, Split and Join do their own thing
     if (closestTo(event, 'a, .split, .join')) return;
     const row = closestTo<HTMLTableRowElement>(event, 'tr');
-    if (!row) return;
+    if (!row || row.classList.contains('spacer')) return;
     if (pickedColour === null) {
         setColourTarget(row);
     } else {
@@ -522,6 +525,8 @@ byId('toggleSplitJoin').addEventListener('click', event => {
     (event.currentTarget as HTMLElement).innerHTML = splitJoinVisible
         ? '<i class="bi bi-arrows-expand"></i> Hide Split/Join'
         : '<i class="bi bi-arrows-collapse"></i> Show Split/Join';
+    // The Split and Join columns come and go with the cells
+    renderTable();
 });
 
 // --- Copying tables --------------------------------------------------------------------------------------
@@ -544,8 +549,6 @@ const COPY_HEADERS = [
     'Network Address', 'IP', 'CIDR', family.columns.mask, 'Type', 'Range of Addresses', family.columns.usable, family.columns.hosts, 'Note', 'VLAN',
 ];
 
-const tableRows = (): NodeListOf<HTMLTableRowElement> => calcBody.querySelectorAll('tr');
-const cellText = (row: Element, selector: string): string => row.querySelector(selector)?.textContent?.trim() ?? '';
 
 // Two queries, not '.note input': Chromium answers the one-step form by searching far more of the page than the row
 const cellInput = (row: Element, selector: string): HTMLInputElement | null | undefined => row.querySelector(selector)?.querySelector('input');
@@ -558,28 +561,24 @@ function copiedRow(network: string, prefix: number, facts: SubnetFacts, note: st
 }
 
 const describeSubnet = (network: string, prefix: number, note: string, vlan = ''): CopiedRow =>
-    copiedRow(network, prefix, family.facts(network, prefix, app.mode), note, vlan);
+    copiedRow(network, prefix, factsFor(network, prefix, app.mode), note, vlan);
 
 const copiedCells = (row: CopiedRow): string[] =>
     [row.subnet, row.ip, row.cidr, row.mask, row.type, row.range, row.usable, row.hosts, row.note, row.vlan];
 
-/** The table as it is on screen, read from the page so that a note still being typed is included. */
+/**
+ * Every row of the design. A note or VLAN ID still being typed is read from the page, for the rows that are drawn;
+ * the rest comes from the design, because a large table draws only the rows near the screen.
+ */
 function captureRows(): CopiedRow[] {
-    return [...tableRows()].flatMap(row => {
-        const subnet = cellText(row, '.row_address');
-        if (!subnet) return [];
-        return [{
-            subnet,
-            ip: cellText(row, '.row_ip'),
-            cidr: cellText(row, '.row_cidr'),
-            mask: cellText(row, '.row_mask'),
-            type: cellText(row, '.row_type'),
-            range: cellText(row, '.row_range'),
-            usable: cellText(row, '.row_usable'),
-            hosts: cellText(row, '.row_hosts'),
-            note: cellInput(row, '.note')?.value ?? '',
-            vlan: cellInput(row, '.row_vlan')?.value.trim() ?? '',
-        }];
+    const typed = new Map<string, { note: string | undefined; vlan: string | undefined }>();
+    for (const row of calcBody.children) {
+        const subnet = row.getAttribute('aria-label');
+        if (subnet) typed.set(subnet, { note: cellInput(row, '.note')?.value, vlan: cellInput(row, '.row_vlan')?.value.trim() });
+    }
+    return listRows().map(row => {
+        const fields = typed.get(row.cidr);
+        return describeSubnet(row.network, row.prefix, fields?.note ?? row.note, fields?.vlan ?? row.vlan);
     });
 }
 
@@ -703,7 +702,7 @@ function mirrorRows(source: readonly CopiedRow[], sourceBase: Cidr, mirrorBase: 
 
 byId('generateMirror').addEventListener('click', () => {
     const base = baseNetworkOf(app.tree);
-    if (tableRows().length === 0 || base === undefined) {
+    if (base === undefined) {
         showWarning('<div class="alert alert-danger">No network to mirror. Please calculate a network first.</div>');
         return;
     }

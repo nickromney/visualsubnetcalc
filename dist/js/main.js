@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=f58e5292336c';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=f58e5292336c';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=f58e5292336c';
-import { cidrParts, toCidr } from './net/family.js?v=f58e5292336c';
-import { app, family } from './state.js?v=f58e5292336c';
-import { colourName, forgetRow, renderTable } from './table.js?v=f58e5292336c';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=f58e5292336c';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=00d3d15e7bb9';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=00d3d15e7bb9';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=00d3d15e7bb9';
+import { cidrParts, toCidr } from './net/family.js?v=00d3d15e7bb9';
+import { app, family } from './state.js?v=00d3d15e7bb9';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=00d3d15e7bb9';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=00d3d15e7bb9';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -289,10 +289,12 @@ document.addEventListener('keydown', event => {
             break;
         }
         case 'escape': {
-            const joinCell = [...(app.focusedRow ?? document).querySelectorAll('td.join[data-mutate-verb="join"]')].at(-1)
-                ?? [...document.querySelectorAll('td.join[data-mutate-verb="join"]')].at(-1);
-            if (joinCell) {
-                joinCell.click();
+            const joinCell = [...(app.focusedRow?.querySelectorAll('td.join[data-mutate-verb="join"]:not(.carried)') ?? [])].at(-1);
+            const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
+            if (subnet !== undefined) {
+                join(subnet);
+                renderTable();
+                updateBrowserHistory();
                 event.preventDefault();
             }
             break;
@@ -380,7 +382,7 @@ calcBody.addEventListener('click', event => {
     if (closestTo(event, 'a, .split, .join'))
         return;
     const row = closestTo(event, 'tr');
-    if (!row)
+    if (!row || row.classList.contains('spacer'))
         return;
     if (pickedColour === null) {
         setColourTarget(row);
@@ -435,12 +437,11 @@ byId('toggleSplitJoin').addEventListener('click', event => {
     event.currentTarget.innerHTML = splitJoinVisible
         ? '<i class="bi bi-arrows-expand"></i> Hide Split/Join'
         : '<i class="bi bi-arrows-collapse"></i> Show Split/Join';
+    renderTable();
 });
 const COPY_HEADERS = [
     'Network Address', 'IP', 'CIDR', family.columns.mask, 'Type', 'Range of Addresses', family.columns.usable, family.columns.hosts, 'Note', 'VLAN',
 ];
-const tableRows = () => calcBody.querySelectorAll('tr');
-const cellText = (row, selector) => row.querySelector(selector)?.textContent?.trim() ?? '';
 const cellInput = (row, selector) => row.querySelector(selector)?.querySelector('input');
 function copiedRow(network, prefix, facts, note, vlan) {
     return {
@@ -448,25 +449,18 @@ function copiedRow(network, prefix, facts, note, vlan) {
         range: facts.range, usable: facts.usable, hosts: facts.hosts, note, vlan,
     };
 }
-const describeSubnet = (network, prefix, note, vlan = '') => copiedRow(network, prefix, family.facts(network, prefix, app.mode), note, vlan);
+const describeSubnet = (network, prefix, note, vlan = '') => copiedRow(network, prefix, factsFor(network, prefix, app.mode), note, vlan);
 const copiedCells = (row) => [row.subnet, row.ip, row.cidr, row.mask, row.type, row.range, row.usable, row.hosts, row.note, row.vlan];
 function captureRows() {
-    return [...tableRows()].flatMap(row => {
-        const subnet = cellText(row, '.row_address');
-        if (!subnet)
-            return [];
-        return [{
-                subnet,
-                ip: cellText(row, '.row_ip'),
-                cidr: cellText(row, '.row_cidr'),
-                mask: cellText(row, '.row_mask'),
-                type: cellText(row, '.row_type'),
-                range: cellText(row, '.row_range'),
-                usable: cellText(row, '.row_usable'),
-                hosts: cellText(row, '.row_hosts'),
-                note: cellInput(row, '.note')?.value ?? '',
-                vlan: cellInput(row, '.row_vlan')?.value.trim() ?? '',
-            }];
+    const typed = new Map();
+    for (const row of calcBody.children) {
+        const subnet = row.getAttribute('aria-label');
+        if (subnet)
+            typed.set(subnet, { note: cellInput(row, '.note')?.value, vlan: cellInput(row, '.row_vlan')?.value.trim() });
+    }
+    return listRows().map(row => {
+        const fields = typed.get(row.cidr);
+        return describeSubnet(row.network, row.prefix, fields?.note ?? row.note, fields?.vlan ?? row.vlan);
     });
 }
 function htmlTable(lines) {
@@ -577,7 +571,7 @@ function mirrorRows(source, sourceBase, mirrorBase) {
 }
 byId('generateMirror').addEventListener('click', () => {
     const base = baseNetworkOf(app.tree);
-    if (tableRows().length === 0 || base === undefined) {
+    if (base === undefined) {
         showWarning('<div class="alert alert-danger">No network to mirror. Please calculate a network first.</div>');
         return;
     }

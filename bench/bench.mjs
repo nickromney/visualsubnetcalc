@@ -111,7 +111,41 @@ function installHelpers() {
     return performance.now() - start;
   };
   const $ = id => document.getElementById(id);
-  const row = cidr => document.querySelector(`#calcbody tr[aria-label="${cidr}"]`);
+  /** How many rows come before a subnet's first row. */
+  const rowsBefore = cidr => {
+    const before = $('importExportArea').value;
+    $('btn_import_export').click();
+    const design = JSON.parse($('importExportArea').value);
+    $('importExportArea').value = before;
+    let count = 0;
+    const walk = node => {
+      for (const [key, child] of Object.entries(node)) {
+        if (key.startsWith('_')) continue;
+        if (key === cidr) return true;
+        if (Object.keys(child).some(name => !name.startsWith('_'))) {
+          if (walk(child)) return true;
+        } else {
+          count++;
+        }
+      }
+      return false;
+    };
+    return walk(design.subnets) ? count : 0;
+  };
+  /**
+   * A large table draws only the rows near the screen, so a row or cell that is not drawn is scrolled to first,
+   * as a person would. The page draws the rows for a new scroll position at once when the window is resized.
+   */
+  const drawn = (selector, cidr) => {
+    const found = document.querySelector(selector);
+    if (found) return found;
+    const body = $('calcbody');
+    const pitch = body.querySelector('tr:not(.spacer)').getBoundingClientRect().height;
+    window.scrollTo({ top: window.scrollY + body.getBoundingClientRect().top + rowsBefore(cidr) * pitch - window.innerHeight / 2, behavior: 'instant' });
+    window.dispatchEvent(new Event('resize'));
+    return document.querySelector(selector);
+  };
+  const row = cidr => drawn(`#calcbody tr[aria-label="${cidr}"]`, cidr);
   const copied = [];
   window.__copied = copied;
   window.__bench = {
@@ -121,21 +155,30 @@ function installHelpers() {
       $('importExportArea').value = json;
       $('importBtn').click();
     }),
-    split: cidr => timed(() => row(cidr).querySelector('td.split').click()),
-    join: cidr => timed(() => document.querySelector(`#calcbody td.join[data-subnet="${cidr}"]`).click()),
+    split: cidr => {
+      const tr = row(cidr);
+      return timed(() => tr.querySelector('td.split').click());
+    },
+    join: cidr => {
+      const cell = drawn(`#calcbody td.join[data-subnet="${cidr}"]`, cidr);
+      return timed(() => cell.click());
+    },
     note: (cidr, text) => timed(() => {
-      const input = row(cidr).querySelector('td.note input');
+      const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.note input');
       input.value = text;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     }),
     vlan: (cidr, text) => timed(() => {
-      const input = row(cidr).querySelector('td.row_vlan input');
+      const input = (document.querySelector(`#calcbody tr[aria-label="${cidr}"]`) ?? row(cidr)).querySelector('td.row_vlan input');
       input.value = text;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     }),
-    paint: cidr => timed(() => row(cidr).querySelector('.row_range').click()),
+    paint: cidr => {
+      const tr = row(cidr);
+      return timed(() => tr.querySelector('.row_range').click());
+    },
     popstate: state => timed(() => window.dispatchEvent(new PopStateEvent('popstate', { state }))),
     allocate: (network, size, requests) => {
       $('network').value = network;
@@ -149,8 +192,11 @@ function installHelpers() {
       $('btn_import_export').click();
       const exported = $('importExportArea').value;
       $('importExportArea').value = before;
-      return [
-        `rows ${$('calcbody').children.length}`,
+      // A large table draws only the rows near the screen, and all of them for printing
+      window.dispatchEvent(new Event('beforeprint'));
+      const table = `rows ${$('calcbody').children.length}\n${$('calcbody').innerHTML}`;
+      window.dispatchEvent(new Event('afterprint'));
+      const data = [
         `history ${JSON.stringify(history.state)}`,
         `export ${exported}`,
         `print ${document.body.getAttribute('data-print-title')}`,
@@ -158,8 +204,8 @@ function installHelpers() {
         `heading ${$('useableHeader').innerHTML}`,
         `results ${$('allocation_results').innerHTML}`,
         `copied ${JSON.stringify(copied)}`,
-        $('calcbody').innerHTML,
       ].join('\n');
+      return { data, table };
     },
   };
   // Copy goes to an array instead of the clipboard, so that the benchmark can read it back
@@ -436,7 +482,11 @@ try {
     } else {
       results[scenario.name] = await scenario.run(page);
     }
-    captures[scenario.name] = await page.evaluate(() => window.__bench.capture());
+    // Two outputs for each scenario: what the design is (history, export, copied text) and how the table is drawn.
+    // A change to how the table is drawn must leave the first alone.
+    const { data, table } = await page.evaluate(() => window.__bench.capture());
+    captures[scenario.name] = data;
+    captures[`${scenario.name}.table`] = table;
     await context.close();
   }
 } finally {
@@ -477,6 +527,6 @@ if (args['write-golden']) {
     writeFileSync(join(out, 'actual', `${name}.txt`), text);
     console.error(`DIFFERENT: ${name} (saved to bench/.out/actual/${name}.txt; compare with bench/.out/golden/${name}.txt)`);
   }
-  console.log(different === 0 ? `Golden check passed: ${Object.keys(captures).length} scenarios identical` : `Golden check FAILED: ${different} scenarios differ`);
+  console.log(different === 0 ? `Golden check passed: ${Object.keys(captures).length} outputs identical` : `Golden check FAILED: ${different} outputs differ`);
   if (different > 0) process.exitCode = 1;
 }

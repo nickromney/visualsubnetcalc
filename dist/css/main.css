@@ -364,6 +364,45 @@ body:has(dialog[open]) {
 
 #calc {
     vertical-align: middle;
+    /* table.ts sets the column widths, so the browser does not have to measure every cell */
+    table-layout: fixed;
+}
+
+#calc col {
+    background: none;
+}
+
+/* A large design is drawn a window of rows at a time (table.ts). Its rows are all one height, so that the
+   rows not drawn can be allowed for, and its text stays on one line so that no row grows taller. */
+#calc.one-line > tbody > tr {
+    height: 2.75rem;
+}
+
+#calc.one-line > tbody > tr > td {
+    white-space: nowrap;
+}
+
+#calc > tbody > tr.spacer,
+#calc > tbody > tr.spacer > td {
+    height: 0;
+    padding: 0;
+    border: 0;
+}
+
+@media print {
+    /* Split and Join are not printed, and the browser fits the columns to the page */
+    #calc {
+        table-layout: auto;
+        min-width: 0 !important;
+    }
+
+    #calc col {
+        width: auto !important;
+    }
+
+    #calc .note {
+        width: 30%;
+    }
 }
 
 #calc>tbody>tr>td, #calc>tbody>tr>th, #calc>tfoot>tr>td, #calc>tfoot>tr>th, #calc>thead>tr>td, #calc>thead>tr>th {
