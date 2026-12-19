@@ -5,6 +5,7 @@
 //                             [--write-golden | --check] [--profile scenario]
 //   --write-golden  saves each scenario's output to bench/.out/golden and its hash to bench/golden_checksums.txt
 //   --check         compares each scenario's output with bench/golden_checksums.txt and exits 1 on a difference
+//   --dist folder   serves that build instead of dist/ (to compare with an older one)
 //   --profile name  writes bench/.out/<name>.cpuprofile for one scenario and prints its hottest functions
 // Build first (npm run build): the benchmark serves dist/ on a free port of its own.
 import { createHash } from 'node:crypto';
@@ -27,6 +28,7 @@ const { values: args } = parseArgs({
     'write-golden': { type: 'boolean', default: false },
     check: { type: 'boolean', default: false },
     profile: { type: 'string' },
+    dist: { type: 'string' },
     repeats: { type: 'string', default: '15' },
   },
 });
@@ -162,10 +164,14 @@ function installHelpers() {
   };
   // Copy goes to an array instead of the clipboard, so that the benchmark can read it back
   const clipboard = {
+    // Each copy takes its place in the list when it starts, so that copies which overlap stay in click order
     write: async items => {
-      for (const item of items) for (const type of item.types) copied.push([type, await (await item.getType(type)).text()]);
+      const entry = [];
+      copied.push(entry);
+      for (const item of items) for (const type of item.types) entry.push(type, await (await item.getType(type)).text());
+      entry.done = true;
     },
-    writeText: async text => { copied.push(['text', text]); },
+    writeText: async text => { copied.push(Object.assign(['text', text], { done: true })); },
   };
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
 }
@@ -290,9 +296,7 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
       setup: page => load(page, big),
       run: async page => {
         const samples = await repeat(page, () => window.__bench.click('copyTable'));
-        await page.waitForFunction(count => window.__copied.length >= count, REPEATS);
-        // One copy is enough to check; the others are the same
-        await page.evaluate(() => { window.__copied.length = 2; });
+        await page.waitForFunction(count => window.__copied.length >= count && window.__copied.every(entry => entry.done), REPEATS);
         return samples;
       },
     },
@@ -321,8 +325,7 @@ function familyScenarios(prefix, path, big, small, comb, leaf, mirrorable) {
           const confirm = window.__bench.click('confirmMirror');
           return { open, copy, confirm };
         });
-        await page.waitForFunction(count => window.__copied.length >= count, REPEATS);
-        await page.evaluate(() => { window.__copied.length = 2; });
+        await page.waitForFunction(count => window.__copied.length >= count && window.__copied.every(entry => entry.done), REPEATS);
         return samples;
       },
     },
@@ -384,7 +387,7 @@ async function hottestFunctions(client, run) {
   return { profile, top };
 }
 
-const server = await serve(join(root, 'dist'), { port: 0 });
+const server = await serve(args.dist ? resolve(args.dist) : join(root, 'dist'), { port: 0 });
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 const only = args.only?.split(',');
