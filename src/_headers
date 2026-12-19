@@ -1,0 +1,7 @@
+# Cloudflare Pages response headers.
+# The build puts a version on the address of every script and style (scripts/build.mjs), so a browser can keep
+# them for a year: a new build means new addresses. Pages keep the default, which is to ask again every time.
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+/css/*
+  Cache-Control: public, max-age=31536000, immutable

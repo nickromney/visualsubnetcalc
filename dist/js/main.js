@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js';
-import { cidrParts, toCidr } from './net/family.js';
-import { app, family } from './state.js';
-import { colourName, forgetRow, renderTable } from './table.js';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=f58e5292336c';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=f58e5292336c';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=f58e5292336c';
+import { cidrParts, toCidr } from './net/family.js?v=f58e5292336c';
+import { app, family } from './state.js?v=f58e5292336c';
+import { colourName, forgetRow, renderTable } from './table.js?v=f58e5292336c';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=f58e5292336c';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
