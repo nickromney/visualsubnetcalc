@@ -95,7 +95,7 @@ try {
         const paint = Object.fromEntries(performance.getEntriesByType('paint').map(entry => [entry.name, entry.startTime]));
         return { fp: paint['first-paint'], fcp: paint['first-contentful-paint'], dcl: navigation.domContentLoadedEventEnd, load: navigation.loadEventEnd, responseEnd: navigation.responseEnd };
       });
-      let metrics = {};
+      const metrics = {};
       if (client) {
         for (const { name, value } of (await client.send('Performance.getMetrics')).metrics) metrics[name] = value;
       }

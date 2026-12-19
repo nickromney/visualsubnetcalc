@@ -58,7 +58,7 @@ document.addEventListener('click', event => {
         const open = !panel.classList.contains('show');
         const group = panel.dataset['bsParent'];
         if (open && group) {
-            document.querySelectorAll<HTMLElement>(`${group} .collapse.show`).forEach(other => setPanelOpen(other, false));
+            document.querySelectorAll<HTMLElement>(`${group} .collapse.show`).forEach(other => { setPanelOpen(other, false); });
         }
         setPanelOpen(panel, open);
     }

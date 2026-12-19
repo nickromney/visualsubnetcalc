@@ -147,15 +147,6 @@ test.describe('Color Palette Theme Support', () => {
         await firstRow.locator('.row_address').click();
         await page.waitForTimeout(200);
 
-        // Check text is still visible (should be white text on dark background)
-        const addressCell = await firstRow.locator('.row_address');
-        const textColor = await addressCell.evaluate(el =>
-            window.getComputedStyle(el).color
-        );
-
-        // Text should be white or light colored for contrast
-        // Bootstrap's dark theme typically uses white text
-        // We're not forcing white, but checking it's readable
         const backgroundColor = await firstRow.evaluate(el =>
             window.getComputedStyle(el).backgroundColor
         );

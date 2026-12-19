@@ -76,7 +76,7 @@ test.describe('Theme Switcher Feature', () => {
         await expect(lightButton).not.toHaveClass('btn-secondary')
     });
 
-    test('should persist theme choice across page reloads', async ({ page, context }) => {
+    test('should persist theme choice across page reloads', async ({ page }) => {
         // Switch to light theme
         await page.click('#theme_light');
         await page.waitForTimeout(500);

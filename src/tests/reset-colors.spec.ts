@@ -195,7 +195,7 @@ test.describe('Reset Colors Functionality', () => {
         const rowCount = await page.locator('#calcbody tr').count();
         const indicesToColor = [0, 1, 2].filter(i => i < rowCount); // Color first few rows that exist
 
-        for (let i of indicesToColor) {
+        for (const i of indicesToColor) {
             await page.click(`#palette_picker_${(i % 8) + 1}`);
             await page.waitForTimeout(100);
             const row = await page.locator('#calcbody tr').nth(i);
@@ -204,7 +204,7 @@ test.describe('Reset Colors Functionality', () => {
         }
 
         // Verify colors are applied
-        for (let i of indicesToColor) {
+        for (const i of indicesToColor) {
             const row = await page.locator('#calcbody tr').nth(i);
             const color = await getInlineBackgroundColor(row);
             expect(color).not.toBe('');

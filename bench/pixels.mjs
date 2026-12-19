@@ -102,7 +102,7 @@ function raggedDesign(family, base, leaves, maxPrefix) {
   }
   let index = 0;
   const decorate = node => {
-    for (const [key, child] of Object.entries(node)) {
+    for (const child of Object.values(node)) {
       if (Object.keys(child).length > 0) {
         decorate(child);
         continue;

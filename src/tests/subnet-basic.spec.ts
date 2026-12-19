@@ -1,12 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openDesign } from './open-design';
 
-async function getClipboardText(page) {
-  return page.evaluate(async () => {
-    return await navigator.clipboard.readText();
-  });
-}
-
 test('Renders Max Depth /0 to /32', async ({ page }) => {
   await page.goto('/');
   const networkAddress = page.getByRole('textbox', { name: 'Network Address' });

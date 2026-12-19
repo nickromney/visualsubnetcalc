@@ -109,7 +109,7 @@ test.describe('Additional Columns Feature', () => {
         await page.waitForTimeout(500);
 
         // Check /16 mask
-        let maskCell = await page.locator('.row_mask').first();
+        const maskCell = await page.locator('.row_mask').first();
         await expect(maskCell).toHaveText('255.255.0.0');
 
         // Split to /17

@@ -193,6 +193,7 @@ Edit files in `src/`, never in `dist/`. The application is strict TypeScript in 
 | Command | What it checks |
 | --- | --- |
 | `npm run typecheck` | The TypeScript types, without building |
+| `npm run lint` | oxlint and Biome's linter over `src/ts`, the tests and the scripts (settings in `.oxlintrc.json` and `biome.json`; Biome's formatter is off) |
 | `make test` | Playwright tests in Chromium and Firefox |
 | `make test-chromium` | The same tests in Chromium only |
 | `make proofs` | [Dafny proofs](formal/README.md) of the subnet calculations. Needs Dafny 4 and Python 3. |

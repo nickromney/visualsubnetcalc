@@ -110,7 +110,7 @@ test.describe("RFC Address Detection", () => {
     await page.waitForTimeout(500);
 
     // Check for Public in Type column
-    let row = page.locator("#calcbody tr").first();
+    const row = page.locator("#calcbody tr").first();
     const typeText = await row.locator(".row_type").innerText();
     expect(typeText).toBe("Public");
 
