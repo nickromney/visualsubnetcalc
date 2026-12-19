@@ -276,6 +276,12 @@ onMatching(calcBody, 'click', 'td.split,td.join', cell => {
 
 let noteTimeout: number | undefined;
 
+/**
+ * True while Back or Forward puts a design back. Redrawing takes away the field being typed in, and Chromium
+ * then says the field was left. What was typed belongs to the design being left, so it is not saved into this one.
+ */
+let restoring = false;
+
 onMatching(calcBody, 'input', 'td.note input, td.row_vlan input', input => {
     const row = input.closest('tr');
     if (row) forgetRow(row);
@@ -284,6 +290,7 @@ onMatching(calcBody, 'input', 'td.note input, td.row_vlan input', input => {
 // A VLAN is saved when the field is left. Text that is not a VLAN ID stays on screen, marked, and is not saved.
 onMatching<'focusout', HTMLInputElement>(calcBody, 'focusout', 'td.row_vlan input', input => {
     const typed = input.value.trim();
+    if (restoring) return;
     const valid = typed === '' || isVlanId(typed);
     input.classList.toggle('is-invalid', !valid);
     input.title = valid ? '' : 'A VLAN ID is a number from 1 to 4094';
@@ -297,6 +304,8 @@ onMatching<'focusout', HTMLInputElement>(calcBody, 'focusout', 'td.row_vlan inpu
 onMatching<'keyup', HTMLInputElement>(calcBody, 'keyup', 'td.note input', input => {
     clearTimeout(noteTimeout);
     noteTimeout = window.setTimeout(() => {
+        // Its row was redrawn from another design, by Back, Forward or Import
+        if (!input.isConnected) return;
         setSubnetProperty(subnetOf(input), 'note', input.value);
         updateBrowserHistory();
     }, FEEDBACK_DURATION_MS);
@@ -304,6 +313,7 @@ onMatching<'keyup', HTMLInputElement>(calcBody, 'keyup', 'td.note input', input 
 
 onMatching<'focusout', HTMLInputElement>(calcBody, 'focusout', 'td.note input', input => {
     clearTimeout(noteTimeout);
+    if (restoring) return;
     setSubnetProperty(subnetOf(input), 'note', input.value);
     updateBrowserHistory();
 });
@@ -818,8 +828,14 @@ byId('btn_import_export').addEventListener('click', () => {
 window.addEventListener('popstate', event => {
     writtenState = undefined;
     if (!event.state) return;
-    importDesign(event.state);
-    renderTable();
+    clearTimeout(noteTimeout);
+    restoring = true;
+    try {
+        importDesign(event.state);
+        renderTable();
+    } finally {
+        restoring = false;
+    }
 });
 
 document.addEventListener('DOMContentLoaded', () => {

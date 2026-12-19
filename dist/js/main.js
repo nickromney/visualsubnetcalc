@@ -220,6 +220,7 @@ onMatching(calcBody, 'click', 'td.split,td.join', cell => {
     updateBrowserHistory();
 });
 let noteTimeout;
+let restoring = false;
 onMatching(calcBody, 'input', 'td.note input, td.row_vlan input', input => {
     const row = input.closest('tr');
     if (row)
@@ -227,6 +228,8 @@ onMatching(calcBody, 'input', 'td.note input, td.row_vlan input', input => {
 });
 onMatching(calcBody, 'focusout', 'td.row_vlan input', input => {
     const typed = input.value.trim();
+    if (restoring)
+        return;
     const valid = typed === '' || isVlanId(typed);
     input.classList.toggle('is-invalid', !valid);
     input.title = valid ? '' : 'A VLAN ID is a number from 1 to 4094';
@@ -239,12 +242,16 @@ onMatching(calcBody, 'focusout', 'td.row_vlan input', input => {
 onMatching(calcBody, 'keyup', 'td.note input', input => {
     clearTimeout(noteTimeout);
     noteTimeout = window.setTimeout(() => {
+        if (!input.isConnected)
+            return;
         setSubnetProperty(subnetOf(input), 'note', input.value);
         updateBrowserHistory();
     }, FEEDBACK_DURATION_MS);
 });
 onMatching(calcBody, 'focusout', 'td.note input', input => {
     clearTimeout(noteTimeout);
+    if (restoring)
+        return;
     setSubnetProperty(subnetOf(input), 'note', input.value);
     updateBrowserHistory();
 });
@@ -673,8 +680,15 @@ window.addEventListener('popstate', event => {
     writtenState = undefined;
     if (!event.state)
         return;
-    importDesign(event.state);
-    renderTable();
+    clearTimeout(noteTimeout);
+    restoring = true;
+    try {
+        importDesign(event.state);
+        renderTable();
+    }
+    finally {
+        restoring = false;
+    }
 });
 document.addEventListener('DOMContentLoaded', () => {
     const isShareLink = new URLSearchParams(window.location.search).has('c');

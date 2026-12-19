@@ -131,16 +131,16 @@ test('after a change of address fragment the next change replaces that entry', a
   expect(after.state).toContain('"_note":"n"');
 });
 
-test('Back while a note is being typed leaves the table showing what history holds', async ({ page }) => {
-  // Chromium sends focusout when a redraw removes the focused field, and the page saves the typed text into the
-  // design it has just restored. The table must be drawn from that design, not from the one before the save.
+test('Back while a note is being typed restores the earlier design without the typed text', async ({ page }) => {
+  // Chromium sends focusout when a redraw removes the focused field, and Firefox lets the typing pause run out on
+  // the removed field. Either would save the typed text into the design that Back has just restored.
   await split(page, '10.0.0.0/24');
   await note(page, '10.0.0.0/25', 'r');
   const field = page.locator('td.note input[data-subnet="10.0.0.0/25"]');
   await field.click();
   await field.pressSequentially('x');
   await page.goBack();
-  await page.waitForTimeout(300); // long enough for Back, shorter than the pause before a typed note is saved
+  await page.waitForTimeout(1500); // longer than the pause before a typed note is saved
   const shown = await page.evaluate(() => {
     const notes = (node: Record<string, unknown>, found: string[] = []): string[] => {
       for (const [key, value] of Object.entries(node)) {
@@ -156,5 +156,9 @@ test('Back while a note is being typed leaves the table showing what history hol
       design: notes((history.state as { subnets: Record<string, unknown> }).subnets),
     };
   });
-  expect(shown.table).toEqual(shown.design);
+  expect(shown.table).toEqual(['', '']);
+  expect(shown.design).toEqual(['', '']);
+  // Nothing was written on top of the step that Back left, so Forward still leads to the saved note
+  await page.goForward();
+  await expect(field).toHaveValue('r');
 });
