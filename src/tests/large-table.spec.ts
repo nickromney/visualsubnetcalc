@@ -56,6 +56,20 @@ async function copiedTable(page: Page): Promise<string[][]> {
 }
 
 test.describe('Large tables', () => {
+  test('with Split and Join hidden the table still fills its width, at the top and further down', async ({ page }) => {
+    await importDesign(page, design(10));
+    await page.locator('#toggleSplitJoin').click();
+    const gap = () => page.evaluate(() => {
+      const table = document.getElementById('calc') as HTMLElement;
+      const cells = [...(document.querySelector('#calcbody tr:not(.spacer)') as HTMLTableRowElement).cells].filter(cell => cell.offsetWidth > 0);
+      return Math.round(table.getBoundingClientRect().right - (cells.at(-1) as HTMLElement).getBoundingClientRect().right);
+    });
+    expect(await gap()).toBeLessThan(3);
+    await scrollToRow(page, 500, '10.0.125.0/26');
+    await expect(page.locator('#calcbody tr.spacer')).toHaveCount(2);
+    expect(await gap()).toBeLessThan(3);
+  });
+
   test('a small design draws every row', async ({ page }) => {
     await importDesign(page, design(8));
     await expect(rows(page)).toHaveCount(256);

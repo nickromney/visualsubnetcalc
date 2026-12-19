@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=a8dae64b24c7';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=a8dae64b24c7';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=a8dae64b24c7';
-import { cidrParts, toCidr } from './net/family.js?v=a8dae64b24c7';
-import { app, family } from './state.js?v=a8dae64b24c7';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=a8dae64b24c7';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=a8dae64b24c7';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=120306a5623f';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=120306a5623f';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=120306a5623f';
+import { cidrParts, toCidr } from './net/family.js?v=120306a5623f';
+import { app, family } from './state.js?v=120306a5623f';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=120306a5623f';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=120306a5623f';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -683,6 +683,13 @@ window.addEventListener('popstate', event => {
     finally {
         restoring = false;
     }
+});
+window.addEventListener('pagehide', () => {
+    if (Object.keys(app.tree).length === 0)
+        return;
+    const design = currentDesign();
+    window.history.replaceState(design, '');
+    writtenState = JSON.stringify(design);
 });
 document.addEventListener('DOMContentLoaded', () => {
     const isShareLink = new URLSearchParams(window.location.search).has('c');

@@ -143,7 +143,7 @@ function show(): void {
     if (!bitsBox.querySelector('.is-invalid')) showError('');
 
     const block = `${kind.format(value)}/${prefix}`;
-    if (decodeURIComponent(window.location.hash.slice(1)) !== block) window.history.replaceState(window.history.state, '', `#${block}`);
+    if (fragment() !== block) window.history.replaceState(window.history.state, '', `#${block}`);
 }
 
 /** Shows a block given as text, such as "10.0.0.0/24" or "2001:db8::". Returns false when it is not one. */
@@ -241,6 +241,15 @@ for (const button of document.querySelectorAll<HTMLElement>('[data-example]')) {
     button.addEventListener('click', () => open(button.dataset['example'] ?? ''));
 }
 
-const openFragment = (): boolean => open(decodeURIComponent(window.location.hash.slice(1)));
+/** The address fragment as text, or '' when it is not properly encoded, as in "#%". */
+function fragment(): string {
+    try {
+        return decodeURIComponent(window.location.hash.slice(1));
+    } catch {
+        return '';
+    }
+}
+
+const openFragment = (): boolean => open(fragment());
 window.addEventListener('hashchange', openFragment);
 if (!openFragment()) open(kind.example);

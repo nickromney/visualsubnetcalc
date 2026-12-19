@@ -305,8 +305,11 @@ let drawnColumns = '';
 /** The width in pixels that the page gives the table, once the browser has reported it. */
 let roomForTable: number | null = null;
 
-/** Sets the column widths, the table's least width and how many columns the Note heading spans. */
-function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: OperatingMode, oneLine: boolean): void {
+/**
+ * Sets the column widths, the table's least width and how many columns the Note heading spans.
+ * Returns how many columns the table shows.
+ */
+function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: OperatingMode, oneLine: boolean): number {
     const table = byId('calc');
     const mutateColumns = table.classList.contains('split-join-hidden') ? 0 : maxDepth;
 
@@ -383,6 +386,7 @@ function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: Operat
     const noteHeading = byId('noteHeader', HTMLTableCellElement);
     if (noteHeading.colSpan !== 1 + mutateColumns) noteHeading.colSpan = 1 + mutateColumns;
     table.classList.toggle('one-line', oneLine);
+    return columns.length + 1 + mutateColumns;
 }
 
 function setBodyAttribute(name: string, value: string): void {
@@ -488,7 +492,7 @@ function draw(designChanged: boolean): void {
     if (!designChanged) fieldInUse(tbody)?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     const { rows, maxDepth } = collectRows(app.tree);
     const { start, end, windowed } = chooseWindow(tbody, rows.length);
-    layOutColumns(rows, maxDepth, mode, windowed);
+    const columns = layOutColumns(rows, maxDepth, mode, windowed);
 
     const previous = new Map<Cidr, HTMLTableRowElement>();
     for (const tr of tbody.children) {
@@ -557,8 +561,7 @@ function draw(designChanged: boolean): void {
             const last = tbody.lastElementChild;
             if (first && last && end > start) rowPitch = (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / (end - start);
         }
-        // The Note heading spans the Note column and every Split or Join column
-        const columns = tbody.firstElementChild ? [...(tbody.firstElementChild as HTMLTableRowElement).cells].reduce((sum, cell) => sum + cell.colSpan, 0) : 1;
+        // A spacer spans the columns that show. Counting a row's cells would count hidden Split and Join cells too.
         if (start > 0) {
             sizeSpacer(spacerAbove, start, columns);
             tbody.prepend(spacerAbove);

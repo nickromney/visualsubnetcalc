@@ -837,6 +837,15 @@ window.addEventListener('popstate', event => {
     }
 });
 
+// An import or a change of mode is not a step in history, so the design in history can be older than the one on
+// the page. Leaving the page writes the one on the page, so that Back from another page returns to it.
+window.addEventListener('pagehide', () => {
+    if (Object.keys(app.tree).length === 0) return;
+    const design = currentDesign();
+    window.history.replaceState(design, '');
+    writtenState = JSON.stringify(design);
+});
+
 document.addEventListener('DOMContentLoaded', () => {
     const isShareLink = new URLSearchParams(window.location.search).has('c');
     // A reload can bring back text that was typed but never checked. Start from the page's own values instead.

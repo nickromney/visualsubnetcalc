@@ -39,6 +39,30 @@ test.describe('CIDR page', () => {
     await expect(page.locator('#calcbody tr')).toHaveCount(2);
   });
 
+  test('Back returns to an imported design and its mode, which are not steps in history', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Tools' }).click();
+    await page.getByRole('link', { name: 'Import / Export' }).click();
+    await page.locator('#importExportArea').fill(JSON.stringify({
+      config_version: '2', base_network: '10.0.0.0/16', operating_mode: 'AWS',
+      subnets: { '10.0.0.0/16': { '10.0.0.0/17': {}, '10.0.128.0/17': { _note: 'imported' } } },
+    }));
+    await page.locator('#importBtn').click();
+    await expect(page.locator('#calcbody tr')).toHaveCount(2);
+
+    await page.locator('#calcbody tr[aria-label="10.0.128.0/17"] .row_address a').click();
+    await expect(page).toHaveURL(/\/cidr#10\.0\.128\.0\/17$/);
+    await page.goBack();
+    await expect(page.locator('#calcbody tr')).toHaveCount(2);
+    await expect(page.locator('td.note input[data-subnet="10.0.128.0/17"]')).toHaveValue('imported');
+    await expect(page.locator('#useableHeader')).toContainText('AWS');
+  });
+
+  test('a fragment that is not properly encoded shows the example', async ({ page }) => {
+    await page.goto('/cidr#%');
+    await expect(fact(page, 'Network')).toHaveText('10.0.0.0/16');
+  });
+
   test('the tabs lead to all three pages', async ({ page }) => {
     await page.goto('/');
     await page.locator('.family-switch a', { hasText: 'CIDR' }).click();
