@@ -30,7 +30,7 @@ interface Row {
 interface PlacedRow extends Row {
     colspan: number;
     notesWidth: string;
-    /** Everything the row's HTML depends on, apart from spans. */
+    /** What the row's HTML depends on that patchRow cannot change in place: everything apart from spans, the mode and the additional columns. */
     signature: string;
     tr?: HTMLTableRowElement;
 }
@@ -42,6 +42,10 @@ interface RowMemo {
     colspan: number;
     notesWidth: string;
     joinSpans: number[];
+    /** Whether the five additional cells were drawn showing. */
+    additionalColumns: boolean;
+    /** The usable range and host count depend on the mode. */
+    mode: OperatingMode;
 }
 
 const memos = new WeakMap<Element, RowMemo>();
@@ -74,18 +78,56 @@ export function forgetRow(tr: Element): void {
     memos.delete(tr);
 }
 
-function rememberRow(tr: Element, row: PlacedRow): void {
+function rememberRow(tr: Element, row: PlacedRow, mode: OperatingMode): void {
     memos.set(tr, {
         cidr: row.cidr,
         signature: row.signature,
         colspan: row.colspan,
         notesWidth: row.notesWidth,
         joinSpans: row.joins.map(join => join.leafCount),
+        additionalColumns: app.additionalColumns,
+        mode,
     });
 }
 
-/** A kept row can still need new spans, because they depend on the rest of the tree. */
-function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo): void {
+/**
+ * Changes the text of a cell that holds only text. Changing the text node keeps its layout object, where
+ * setting textContent would replace the node and make the browser build a new one.
+ */
+function setText(cell: Element, text: string): void {
+    const node = cell.firstChild;
+    if (node instanceof Text && node === cell.lastChild && text !== '') {
+        node.data = text;
+    } else {
+        cell.textContent = text;
+    }
+}
+
+/**
+ * A kept row can still need new spans, because they depend on the rest of the tree, and new cells for
+ * the mode and the additional columns. It ends up as the HTML rowHtml would write.
+ */
+function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo, mode: OperatingMode): void {
+    if (known.mode !== mode) {
+        // Of the facts rowHtml draws, only these two take the mode into account
+        const facts = family.facts(row.network, row.prefix, mode);
+        const usable = tr.querySelector('td.row_usable');
+        if (usable && usable.textContent !== facts.usable) setText(usable, facts.usable);
+        const hosts = tr.querySelector('td.row_hosts');
+        if (hosts && hosts.textContent !== facts.hosts) setText(hosts, facts.hosts);
+        known.mode = mode;
+    }
+    if (known.additionalColumns !== app.additionalColumns) {
+        // The same style attribute rowHtml writes, or none at all
+        for (const cell of tr.querySelectorAll('td.additional-column')) {
+            if (app.additionalColumns) {
+                cell.removeAttribute('style');
+            } else {
+                cell.setAttribute('style', 'display: none;');
+            }
+        }
+        known.additionalColumns = app.additionalColumns;
+    }
     if (known.colspan !== row.colspan) {
         const split = tr.querySelector<HTMLTableCellElement>('td.split');
         if (split) split.colSpan = row.colspan;
@@ -223,7 +265,7 @@ export function renderTable(): void {
 
     let reusable = 0;
     const placed = rows.map((row): PlacedRow => {
-        const signature = JSON.stringify([row.note, row.color, row.vlan, mode, app.additionalColumns, row.joins.map(join => join.cidr)]);
+        const signature = JSON.stringify([row.note, row.color, row.vlan, row.joins.map(join => join.cidr)]);
         const next: PlacedRow = { ...row, colspan: columns + maxDepth - row.depth, notesWidth, signature };
         const tr = previous.get(row.cidr);
         if (tr && memos.get(tr)?.signature === signature) {
@@ -238,7 +280,7 @@ export function renderTable(): void {
         tbody.innerHTML = placed.map(row => rowHtml(row, mode)).join('');
         placed.forEach((row, index) => {
             const tr = tbody.children[index];
-            if (tr) rememberRow(tr, row);
+            if (tr) rememberRow(tr, row, mode);
         });
     } else {
         const kept = new Set<Element>(placed.flatMap(row => (row.tr ? [row.tr] : [])));
@@ -250,12 +292,12 @@ export function renderTable(): void {
             let tr = row.tr;
             const known = tr && memos.get(tr);
             if (tr && known) {
-                patchRow(tr, row, known);
+                patchRow(tr, row, known, mode);
             } else {
                 const holder = document.createElement('tbody');
                 holder.innerHTML = rowHtml(row, mode);
                 tr = holder.firstElementChild as HTMLTableRowElement;
-                rememberRow(tr, row);
+                rememberRow(tr, row, mode);
             }
             if (tr === cursor) {
                 cursor = cursor.nextElementSibling;

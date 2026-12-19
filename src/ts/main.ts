@@ -489,7 +489,8 @@ new MutationObserver(nameSwatches).observe(document.documentElement, { attribute
 byId('toggleColumns').addEventListener('click', event => {
     const show = !app.additionalColumns;
     app.additionalColumns = show;
-    document.querySelectorAll<HTMLElement>('.additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
+    // The table draws its own rows
+    document.querySelectorAll<HTMLElement>('#calc thead .additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
     (event.currentTarget as HTMLElement).innerHTML = `<i class="bi bi-table"></i> ${show ? 'Hide' : 'Show'} Additional Columns`;
     // The wider table prints in landscape
     document.body.classList.toggle('show-additional-columns', show);
