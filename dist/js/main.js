@@ -181,21 +181,27 @@ byId('btn_go').addEventListener('click', () => {
         showWarning('<div>Please correct the errors in the form!</div>');
     }
 });
+let treeInOrder = null;
 function split(network) {
     const parent = findParent(family, app.tree, network);
-    if (parent === null)
-        return;
+    if (parent !== null)
+        splitIn(parent, network);
+}
+function splitIn(parent, network) {
+    treeInOrder = null;
     if (cidrParts(network)[1] < family.smallestPrefix(app.mode)) {
         splitSubnet(family, parent, network);
+        return true;
     }
-    else {
-        showWarning(`<div>${smallestSizeMessage(app.mode)}</div>`);
-    }
+    showWarning(`<div>${smallestSizeMessage(app.mode)}</div>`);
+    return false;
 }
 function join(network) {
     const parent = findParent(family, app.tree, network);
-    if (parent !== null)
-        joinSubnet(parent, network);
+    if (parent === null)
+        return;
+    treeInOrder = null;
+    joinSubnet(parent, network);
 }
 function setSubnetProperty(network, property, value) {
     const parent = findParent(family, app.tree, network);
@@ -403,7 +409,7 @@ new MutationObserver(nameSwatches).observe(document.documentElement, { attribute
 byId('toggleColumns').addEventListener('click', event => {
     const show = !app.additionalColumns;
     app.additionalColumns = show;
-    document.querySelectorAll('.additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
+    document.querySelectorAll('#calc thead .additional-column').forEach(cell => { cell.style.display = show ? '' : 'none'; });
     event.currentTarget.innerHTML = `<i class="bi bi-table"></i> ${show ? 'Hide' : 'Show'} Additional Columns`;
     document.body.classList.toggle('show-additional-columns', show);
     document.getElementById('landscape-print-style')?.remove();
@@ -428,6 +434,7 @@ const COPY_HEADERS = [
 ];
 const tableRows = () => calcBody.querySelectorAll('tr');
 const cellText = (row, selector) => row.querySelector(selector)?.textContent?.trim() ?? '';
+const cellInput = (row, selector) => row.querySelector(selector)?.querySelector('input');
 function copiedRow(network, prefix, facts, note, vlan) {
     return {
         subnet: toCidr(network, prefix), ip: network, cidr: `/${prefix}`, mask: facts.mask, type: facts.typeLabel,
@@ -450,8 +457,8 @@ function captureRows() {
                 range: cellText(row, '.row_range'),
                 usable: cellText(row, '.row_usable'),
                 hosts: cellText(row, '.row_hosts'),
-                note: row.querySelector('.note input')?.value ?? '',
-                vlan: row.querySelector('.row_vlan input')?.value.trim() ?? '',
+                note: cellInput(row, '.note')?.value ?? '',
+                vlan: cellInput(row, '.row_vlan')?.value.trim() ?? '',
             }];
     });
 }
@@ -599,28 +606,38 @@ byId('confirmMirror').addEventListener('click', () => {
     if (mirrorBase === null)
         return;
     const prefix = typedPrefix();
-    closeDialog('mirrorModal');
     networkInput.value = mirrorBase;
     sizeInput.value = String(prefix);
     app.tree = rebaseTree(family, app.tree, toCidr(mirrorBase, prefix));
     renderTable();
     updateBrowserHistory();
+    closeDialog('mirrorModal');
 });
 function currentDesign() {
-    if (!isSortedTree(family, app.tree))
+    if (app.tree !== treeInOrder && !isSortedTree(family, app.tree))
         app.tree = sortTree(family, app.tree);
+    treeInOrder = app.tree;
     return exportDesign(app.tree, app.mode);
 }
+let writtenState;
 function updateBrowserHistory() {
     const design = currentDesign();
-    if (JSON.stringify(window.history.state) === JSON.stringify(design))
+    const text = JSON.stringify(design);
+    let empty = false;
+    if (writtenState === undefined) {
+        const state = window.history.state;
+        writtenState = JSON.stringify(state);
+        empty = !state;
+    }
+    if (writtenState === text)
         return;
-    if (!window.history.state) {
+    if (empty) {
         window.history.replaceState(design, '');
     }
     else {
         window.history.pushState(design, '', window.location.pathname);
     }
+    writtenState = text;
 }
 function importDesign(value) {
     const design = parseDesign(family, value);
@@ -653,6 +670,7 @@ byId('btn_import_export').addEventListener('click', () => {
     byId('importExportArea', HTMLTextAreaElement).value = JSON.stringify(currentDesign(), null, 2);
 });
 window.addEventListener('popstate', event => {
+    writtenState = undefined;
     if (!event.state)
         return;
     importDesign(event.state);
@@ -666,6 +684,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     reset();
     window.history.replaceState(currentDesign(), '', window.location.pathname);
+    writtenState = undefined;
     if (isShareLink) {
         showWarning('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');
     }
@@ -738,21 +757,35 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         let html = '';
         if (allocations.length > 0) {
             html += alertList('success', '<h6>Allocated Subnets:</h6>', allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`));
-            splitting: for (const alloc of allocations) {
-                for (let prefix = basePrefix; prefix < alloc.size; prefix++) {
-                    const cidr = toCidr(family.networkOf(alloc.network, prefix), prefix);
-                    const node = findParent(family, app.tree, cidr)?.[cidr];
+            const holders = [];
+            let splitting = true;
+            for (const [index, alloc] of allocations.entries()) {
+                let holder = app.tree;
+                for (let prefix = basePrefix; prefix <= alloc.size; prefix++) {
+                    const cidr = prefix === alloc.size ? alloc.cidr : toCidr(family.networkOf(alloc.network, prefix), prefix);
+                    const node = holder[cidr];
                     if (node === undefined)
                         break;
-                    if (hasChildren(node))
-                        continue;
-                    split(cidr);
-                    if (!hasChildren(node))
-                        break splitting;
+                    if (prefix === alloc.size) {
+                        holders[index] = holder;
+                        break;
+                    }
+                    if (!hasChildren(node)) {
+                        if (!splitting)
+                            break;
+                        if (!splitIn(holder, cidr)) {
+                            splitting = false;
+                            break;
+                        }
+                    }
+                    holder = node;
                 }
             }
-            for (const alloc of allocations)
-                setSubnetProperty(alloc.cidr, 'note', alloc.name);
+            for (const [index, alloc] of allocations.entries()) {
+                const holder = holders[index];
+                if (holder !== undefined)
+                    setProperty(holder, alloc.cidr, 'note', alloc.name);
+            }
             renderTable();
         }
         if (errors.length > 0)
