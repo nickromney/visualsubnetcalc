@@ -736,13 +736,14 @@ byId('confirmMirror').addEventListener('click', () => {
     const mirrorBase = checkedMirrorBase();
     if (mirrorBase === null) return;
     const prefix = typedPrefix();
-    closeDialog('mirrorModal');
 
     networkInput.value = mirrorBase;
     sizeInput.value = String(prefix);
     app.tree = rebaseTree(family, app.tree, toCidr(mirrorBase, prefix));
     renderTable();
     updateBrowserHistory();
+    // Closing makes the browser restyle the whole page, so it comes after the redraw: one pass, not two
+    closeDialog('mirrorModal');
 });
 
 // --- Import, export and history ----------------------------------------------------------------------
