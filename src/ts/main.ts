@@ -844,8 +844,21 @@ document.addEventListener('DOMContentLoaded', () => {
         networkInput.value = networkInput.defaultValue;
         sizeInput.value = sizeInput.defaultValue;
     }
-    reset();
-    window.history.replaceState(currentDesign(), '', window.location.pathname);
+    // Back from another page, such as the CIDR page, returns to the design that was left. A reload starts again.
+    const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    let restored = false;
+    if (navigation?.type === 'back_forward' && window.history.state) {
+        try {
+            importDesign(window.history.state);
+            restored = true;
+        } catch (error) {
+            console.error('Could not restore the design:', error);
+        }
+    }
+    if (!restored) {
+        reset();
+        window.history.replaceState(currentDesign(), '', window.location.pathname);
+    }
     writtenState = undefined;
     if (isShareLink) {
         showWarning('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');

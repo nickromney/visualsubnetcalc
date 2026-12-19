@@ -4,19 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Visual Subnet Calculator - Fork</title>
-    <link rel="stylesheet" href="css/base.css?v=26c7e62f8f90" />
-    <link href="css/main.css?v=26c7e62f8f90" rel="stylesheet" />
-    <script type="importmap">{"imports":{"/js/allocate.js":"/js/allocate.js?v=26c7e62f8f90","/js/design.js":"/js/design.js?v=26c7e62f8f90","/js/dom.js":"/js/dom.js?v=26c7e62f8f90","/js/main.js":"/js/main.js?v=26c7e62f8f90","/js/net/family.js":"/js/net/family.js?v=26c7e62f8f90","/js/net/ipv4.js":"/js/net/ipv4.js?v=26c7e62f8f90","/js/net/ipv6.js":"/js/net/ipv6.js?v=26c7e62f8f90","/js/state.js":"/js/state.js?v=26c7e62f8f90","/js/table.js":"/js/table.js?v=26c7e62f8f90","/js/ui.js":"/js/ui.js?v=26c7e62f8f90"}}</script>
-    <link rel="modulepreload" href="js/allocate.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/design.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/dom.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/main.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/net/family.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/net/ipv4.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/net/ipv6.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/state.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/table.js?v=26c7e62f8f90" />
-    <link rel="modulepreload" href="js/ui.js?v=26c7e62f8f90" />
+    <link rel="stylesheet" href="css/base.css?v=a8dae64b24c7" />
+    <link href="css/main.css?v=a8dae64b24c7" rel="stylesheet" />
+    <script type="importmap">{"imports":{"/js/allocate.js":"/js/allocate.js?v=a8dae64b24c7","/js/cidr.js":"/js/cidr.js?v=a8dae64b24c7","/js/design.js":"/js/design.js?v=a8dae64b24c7","/js/dom.js":"/js/dom.js?v=a8dae64b24c7","/js/main.js":"/js/main.js?v=a8dae64b24c7","/js/net/family.js":"/js/net/family.js?v=a8dae64b24c7","/js/net/ipv4.js":"/js/net/ipv4.js?v=a8dae64b24c7","/js/net/ipv6.js":"/js/net/ipv6.js?v=a8dae64b24c7","/js/state.js":"/js/state.js?v=a8dae64b24c7","/js/table.js":"/js/table.js?v=a8dae64b24c7","/js/ui.js":"/js/ui.js?v=a8dae64b24c7"}}</script>
+    <link rel="modulepreload" href="js/allocate.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/design.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/dom.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/main.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/net/family.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/net/ipv4.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/net/ipv6.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/state.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/table.js?v=a8dae64b24c7" />
+    <link rel="modulepreload" href="js/ui.js?v=a8dae64b24c7" />
     <meta
       name="description"
       content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
@@ -152,6 +152,7 @@
         <nav class="family-switch" aria-label="Address family">
           <a href="/" aria-current="page">IPv4</a>
           <a href="/ipv6">IPv6</a>
+          <a href="/cidr">CIDR</a>
         </nav>
       </header>
       <div class="alert alert-primary alert-dismissible show mt-3" role="alert">
@@ -1249,7 +1250,7 @@
           </div>
         </div>
       </dialog>
-      <script type="module" src="js/main.js?v=26c7e62f8f90"></script>
+      <script type="module" src="js/main.js?v=a8dae64b24c7"></script>
       <script>
         // Theme switcher functionality
         const htmlElement = document.documentElement;

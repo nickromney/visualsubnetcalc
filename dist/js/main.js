@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=26c7e62f8f90';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=26c7e62f8f90';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=26c7e62f8f90';
-import { cidrParts, toCidr } from './net/family.js?v=26c7e62f8f90';
-import { app, family } from './state.js?v=26c7e62f8f90';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=26c7e62f8f90';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=26c7e62f8f90';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=a8dae64b24c7';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=a8dae64b24c7';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=a8dae64b24c7';
+import { cidrParts, toCidr } from './net/family.js?v=a8dae64b24c7';
+import { app, family } from './state.js?v=a8dae64b24c7';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=a8dae64b24c7';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=a8dae64b24c7';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -690,8 +690,21 @@ document.addEventListener('DOMContentLoaded', () => {
         networkInput.value = networkInput.defaultValue;
         sizeInput.value = sizeInput.defaultValue;
     }
-    reset();
-    window.history.replaceState(currentDesign(), '', window.location.pathname);
+    const [navigation] = performance.getEntriesByType('navigation');
+    let restored = false;
+    if (navigation?.type === 'back_forward' && window.history.state) {
+        try {
+            importDesign(window.history.state);
+            restored = true;
+        }
+        catch (error) {
+            console.error('Could not restore the design:', error);
+        }
+    }
+    if (!restored) {
+        reset();
+        window.history.replaceState(currentDesign(), '', window.location.pathname);
+    }
     writtenState = undefined;
     if (isShareLink) {
         showWarning('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');

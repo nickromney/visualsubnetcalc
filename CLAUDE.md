@@ -15,6 +15,7 @@ Visual Subnet Calculator is a web-based tool for designing network layouts with 
 - **Styling**: `src/css/base.css` (the Bootstrap 5.3.8 rules this page uses, edited by hand) and `src/css/main.css` (the page's own styles and icons). No Sass.
 - **Dialogs, menu, panels, tooltips**: `src/ts/ui.ts`, plain DOM code driven by `data-bs-*` attributes. No jQuery or Bootstrap JavaScript.
 - **HTML Entry**: `src/index.html` (IPv4, served at `/`). The build writes `dist/ipv6.html` (IPv6, served at `/ipv6`) from it; `scripts/build.mjs` lists the differences.
+- **CIDR page**: `src/cidr.html` and `src/ts/cidr.ts`, served at `/cidr`. It explains one IPv4 or IPv6 block, read from the address fragment (`/cidr#10.0.0.0/24`). Address cells in the table link to it in the same tab; on Back the calculator restores the design from `history.state` (a reload still starts again).
 - **Address families**: `src/ts/net/family.ts` is the interface the page uses. It works in text; each family keeps its own number type inside its module (IPv4 `number`, IPv6 `bigint`). Cloud modes, auto-allocation and analysis are IPv4 only.
 - **State Management**: Browser history holds each step. Designs are saved and shared as JSON through Import / Export. There are no share URLs.
 

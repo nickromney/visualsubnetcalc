@@ -138,6 +138,8 @@ test.describe('Large tables', () => {
     const field = row(page, '10.0.0.64/26').locator('td.note input');
     await field.click();
     await field.pressSequentially('kept');
+    // Firefox brings the cursor into view a moment after a key press, which would undo a scroll made at once
+    await page.waitForTimeout(300);
     await scrollToRow(page, 900, '10.0.225.0/26');
     await expect(field).toHaveCount(0);
     const saved = await page.evaluate(() => JSON.stringify(history.state));

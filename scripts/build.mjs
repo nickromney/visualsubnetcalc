@@ -86,7 +86,8 @@ for (const file of scripts) {
 const importMap = JSON.stringify({ imports: Object.fromEntries(scripts.map(file => [`/js/${file}`, `/js/${file}${version}`])) });
 const preloads = [
   `<script type="importmap">${importMap}</script>`,
-  ...scripts.map(file => `<link rel="modulepreload" href="js/${file}${version}" />`),
+  // cidr.js belongs to the CIDR page alone
+  ...scripts.filter(file => file !== 'cidr.js').map(file => `<link rel="modulepreload" href="js/${file}${version}" />`),
 ].join('\n    ');
 const versioned = text => [
   ['href="css/base.css"', `href="css/base.css${version}"`, 1],
@@ -98,5 +99,8 @@ const index = [
 ].reduce(replaceExactly, versioned(readFileSync(join(src, 'index.html'), 'utf8')));
 
 writeFileSync(join(dist, '404.html'), versioned(readFileSync(join(src, '404.html'), 'utf8')));
+// cidr.html is a page of its own with one script, which imports only the IPv4 arithmetic
+writeFileSync(join(dist, 'cidr.html'), replaceExactly(versioned(readFileSync(join(src, 'cidr.html'), 'utf8')),
+  ['<script type="module" src="js/cidr.js"></script>', `<script type="module" src="js/cidr.js${version}"></script>`, 1]));
 writeFileSync(join(dist, 'index.html'), index);
 writeFileSync(join(dist, 'ipv6.html'), IPV6_CHANGES.reduce(replaceExactly, index));

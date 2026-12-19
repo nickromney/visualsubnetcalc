@@ -221,10 +221,8 @@ function rowHtml(row: PlacedRow, mode: OperatingMode): string {
     const cidr = `${network}/${prefix}`;
     const rowClass = facts.rowClass === '' ? '' : ` class="${facts.rowClass}"`;
     const style = row.color === '' ? '' : ` style="background-color: ${row.color}" title="Colour: ${escapeHtml(colourName(row.color))}"`;
-    // cidr.xyz explains IPv4 blocks only
-    const address = family.id === 'ipv4'
-        ? `<a href="https://cidr.xyz/#${encodeURIComponent(cidr)}" target="_blank" class="text-decoration-underline" data-tooltip="Look up on cidr.xyz">${cidr}</a>`
-        : cidr;
+    // Opens the CIDR page in this tab. Back returns to the design.
+    const address = `<a href="cidr#${cidr}" class="text-decoration-underline" data-tooltip="Explain this block">${cidr}</a>`;
     const cell = (header: string, className: string, text: string): string =>
         `<td data-subnet="${cidr}" aria-labelledby="${rowId} ${header}" class="${className}">${text}</td>`;
 

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark" data-family="cidr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visual Subnet Calculator - Fork (CIDR)</title>
+    <link rel="stylesheet" href="css/base.css" />
+    <link href="css/main.css" rel="stylesheet" />
+    <meta
+      name="description"
+      content="See what a CIDR block means: its bits, mask, first and last address and how many addresses it holds."
+    />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://visualsubnetcalculator.pages.dev/cidr" />
+    <meta property="og:title" content="Visual Subnet Calculator - Split/Join" />
+    <meta
+      property="og:description"
+      content="See what a CIDR block means: its bits, mask, first and last address and how many addresses it holds."
+    />
+    <meta
+      property="og:image"
+      content="https://visualsubnetcalculator.pages.dev/icon/social_1200x630.png"
+    />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:url" content="https://visualsubnetcalculator.pages.dev/cidr" />
+    <meta
+      name="twitter:title"
+      content="Visual Subnet Calculator - Split/Join"
+    />
+    <meta
+      name="twitter:description"
+      content="See what a CIDR block means: its bits, mask, first and last address and how many addresses it holds."
+    />
+    <meta
+      name="twitter:image"
+      content="https://visualsubnetcalculator.pages.dev/icon/social_1200x600.png"
+    />
+
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="icon/apple-touch-icon.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="icon/favicon-32x32.png"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="16x16"
+      href="icon/favicon-16x16.png"
+    />
+    <link rel="manifest" href="icon/site.webmanifest" />
+    <link rel="mask-icon" href="icon/safari-pinned-tab.svg" color="#5bbad5" />
+    <meta name="msapplication-TileColor" content="#da532c" />
+    <meta name="theme-color" content="#ffffff" />
+  </head>
+  <body>
+    <script>
+      // The theme chosen on the calculator pages
+      document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'dark');
+    </script>
+    <div class="container-xxl mt-3">
+      <header class="family-banner">
+        <h1>
+          <a href="/" class="text-decoration-none text-reset"
+            >Visual Subnet Calculator - Fork</a
+          >
+        </h1>
+        <nav class="family-switch" aria-label="Address family">
+          <a href="/">IPv4</a>
+          <a href="/ipv6">IPv6</a>
+          <a href="/cidr" aria-current="page">CIDR</a>
+        </nav>
+      </header>
+
+      <main class="cidr-page">
+        <div id="cidr_bits" class="cidr-bits font-monospace" role="group" aria-label="The block, and the bits of its address"></div>
+        <p id="cidr_error" class="cidr-error" role="alert" hidden></p>
+
+        <div class="cidr-prefix-row">
+          <span class="cidr-prefix-end">/0</span>
+          <input id="cidr_slider" class="cidr-slider" type="range" min="0" max="32" value="16" aria-label="Prefix length" />
+          <span id="cidr_slider_end" class="cidr-prefix-end">/32</span>
+        </div>
+        <p class="cidr-key">
+          <span class="cidr-bit network" aria-hidden="true">1</span> network bits
+          <span class="cidr-bit" aria-hidden="true">0</span> host bits
+        </p>
+
+        <p class="cidr-examples">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-example="10.0.0.0/16">IPv4 block</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-example="2001:db8::/48">IPv6 block</button>
+        </p>
+
+        <dl id="cidr_facts" class="cidr-cards font-monospace" aria-label="What the block holds"></dl>
+
+        <p class="cidr-about">
+          Type in a box, paste a block into any box, drag the slider, or click
+          a bit.
+        </p>
+        <p class="cidr-about small">
+          Modelled on <a href="https://cidr.xyz" target="_blank" rel="noopener noreferrer">cidr.xyz</a>
+          by Yuval Adam (MIT licence).
+        </p>
+      </main>
+    </div>
+    <script type="module" src="js/cidr.js"></script>
+  </body>
+</html>
