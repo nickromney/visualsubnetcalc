@@ -91,7 +91,7 @@ test.describe('Color Palette Theme Support', () => {
 
         // Click on a subnet row to apply color
         const firstRow = await page.locator('#calcbody tr').first();
-        await firstRow.locator('.row_range').click(); // the address cell is all link
+        await firstRow.locator('.row_address').click();
         await page.waitForTimeout(200);
 
         // Check that the row has the color applied
@@ -118,7 +118,7 @@ test.describe('Color Palette Theme Support', () => {
 
         // Click on a subnet row to apply color
         const firstRow = await page.locator('#calcbody tr').first();
-        await firstRow.locator('.row_range').click(); // the address cell is all link
+        await firstRow.locator('.row_address').click();
         await page.waitForTimeout(200);
 
         // Check that the row has the color applied
@@ -144,7 +144,7 @@ test.describe('Color Palette Theme Support', () => {
         await page.waitForTimeout(200);
 
         const firstRow = await page.locator('#calcbody tr').first();
-        await firstRow.locator('.row_range').click(); // the address cell is all link
+        await firstRow.locator('.row_address').click();
         await page.waitForTimeout(200);
 
         // Check text is still visible (should be white text on dark background)

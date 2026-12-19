@@ -648,3 +648,8 @@ body:has(dialog[open]) {
         display: none;
     }
 }
+
+/* While the palette is open a click on a row colours it, so the address is not a link then */
+.choosing-colour #calcbody .row_address a {
+    pointer-events: none;
+}
