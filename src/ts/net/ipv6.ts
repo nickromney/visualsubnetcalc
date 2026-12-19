@@ -38,6 +38,20 @@ function readGroups(text: string, mayEndDotted: boolean): number[] | null {
  * optional dotted IPv4 tail. Zone ids such as %eth0 are not addresses and are rejected.
  */
 export function parseIpv6(text: string): Ipv6 | null {
+    const known = PARSED.get(text);
+    if (known !== undefined) return known;
+    const address = readIpv6(text);
+    // Past this many texts the table starts again: typed text and a big design must not grow it for ever
+    if (PARSED.size >= PARSED_LIMIT) PARSED.clear();
+    PARSED.set(text, address);
+    return address;
+}
+
+/** What parseIpv6 answered before, malformed text included. The same address is read many times: to check it, to sort it, to draw it. */
+const PARSED = new Map<string, Ipv6 | null>();
+const PARSED_LIMIT = 32768;
+
+function readIpv6(text: string): Ipv6 | null {
     const gap = text.indexOf('::');
     let groups: number[];
     if (gap === -1) {
