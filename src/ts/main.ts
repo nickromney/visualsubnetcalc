@@ -227,6 +227,12 @@ byId('btn_go').addEventListener('click', () => {
 
 // --- Split, join, notes --------------------------------------------------------------------------------
 
+/**
+ * The tree as currentDesign() last left it, in address order. A note, colour or VLAN ID cannot change the order,
+ * so it stays in order until a split or a join, or until app.tree is replaced.
+ */
+let treeInOrder: SubnetTree | null = null;
+
 function split(network: Cidr): void {
     const parent = findParent(family, app.tree, network);
     if (parent !== null) splitIn(parent, network);
@@ -234,6 +240,7 @@ function split(network: Cidr): void {
 
 /** Splits a subnet whose holder is already known. Returns false, after warning, when the mode's smallest size is reached. */
 function splitIn(parent: SubnetTree, network: Cidr): boolean {
+    treeInOrder = null;
     if (cidrParts(network)[1] < family.smallestPrefix(app.mode)) {
         splitSubnet(family, parent, network);
         return true;
@@ -244,7 +251,9 @@ function splitIn(parent: SubnetTree, network: Cidr): boolean {
 
 function join(network: Cidr): void {
     const parent = findParent(family, app.tree, network);
-    if (parent !== null) joinSubnet(parent, network);
+    if (parent === null) return;
+    treeInOrder = null;
+    joinSubnet(parent, network);
 }
 
 function setSubnetProperty(network: Cidr, property: Property, value: string): void {
@@ -738,19 +747,35 @@ byId('confirmMirror').addEventListener('click', () => {
 // --- Import, export and history ----------------------------------------------------------------------
 
 function currentDesign(): Design {
-    if (!isSortedTree(family, app.tree)) app.tree = sortTree(family, app.tree);
+    if (app.tree !== treeInOrder && !isSortedTree(family, app.tree)) app.tree = sortTree(family, app.tree);
+    treeInOrder = app.tree;
     return exportDesign(app.tree, app.mode);
 }
+
+/**
+ * The text of history.state as this page last wrote it, or undefined when it has to be read again: before the first
+ * write after a load, and after Back or Forward, which change history.state without this page writing it.
+ * Reading history.state makes the browser rebuild the whole design, so on a large design this saves real time.
+ */
+let writtenState: string | undefined;
 
 /** Each change is a step in browser history, so Back undoes it. The address stays the same. */
 function updateBrowserHistory(): void {
     const design = currentDesign();
-    if (JSON.stringify(window.history.state) === JSON.stringify(design)) return;
-    if (!window.history.state) {
+    const text = JSON.stringify(design);
+    let empty = false;
+    if (writtenState === undefined) {
+        const state: unknown = window.history.state;
+        writtenState = JSON.stringify(state);
+        empty = !state;
+    }
+    if (writtenState === text) return;
+    if (empty) {
         window.history.replaceState(design, '');
     } else {
         window.history.pushState(design, '', window.location.pathname);
     }
+    writtenState = text;
 }
 
 /** Replaces the design with one from an import or from history. Throws, changing nothing, when it is not a design. */
@@ -789,6 +814,7 @@ byId('btn_import_export').addEventListener('click', () => {
 });
 
 window.addEventListener('popstate', event => {
+    writtenState = undefined;
     if (!event.state) return;
     importDesign(event.state);
     renderTable();
@@ -803,6 +829,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     reset();
     window.history.replaceState(currentDesign(), '', window.location.pathname);
+    writtenState = undefined;
     if (isShareLink) {
         showWarning('<div>This version of the calculator does not open share links. Ask the sender for the text from Tools, Import / Export instead.</div>');
     }
