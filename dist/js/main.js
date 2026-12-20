@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=f1b8bfcc1279';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=f1b8bfcc1279';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=f1b8bfcc1279';
-import { cidrParts, toCidr } from './net/family.js?v=f1b8bfcc1279';
-import { app, family } from './state.js?v=f1b8bfcc1279';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=f1b8bfcc1279';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=f1b8bfcc1279';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=33807bcf1448';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=33807bcf1448';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=33807bcf1448';
+import { cidrParts, toCidr } from './net/family.js?v=33807bcf1448';
+import { app, family } from './state.js?v=33807bcf1448';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=33807bcf1448';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=33807bcf1448';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -158,6 +158,13 @@ for (const input of [networkInput, sizeInput]) {
             validateField(input);
     });
     input.addEventListener('focusout', () => validateField(input));
+    input.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing)
+            return;
+        event.preventDefault();
+        input.blur();
+        byId('btn_go').click();
+    });
 }
 function reset() {
     showUsableHeading(app.mode);

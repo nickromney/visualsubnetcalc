@@ -177,6 +177,18 @@ The table supports toggling additional columns for detailed information:
 
 Column visibility is toggled via "Show/Hide Additional Columns" button.
 
+### Narrow Screens (phones)
+
+Up to 40rem (640px) wide, on screen only:
+
+- `table.ts` draws the table as a list (`#calc.compact`). The rows have the same cells as the table, except that every
+  row has exactly one Join cell, for the subnet the row is in, and no rowspans. `narrowScreen` in `table.ts` and the
+  "A phone" block at the end of `main.css` must use the same width.
+- `main.css` lays each row out as a grid and names the lines with `::before` text, because the headings are hidden.
+- A printed page and a wide window get the table. Desktop markup must not change: add list-only markup behind
+  `drawn.compact`.
+- Tests: `src/tests/mobile.spec.ts`.
+
 ### Testing Patterns
 
 - **Test organization**: Tests grouped by feature area (auto-allocation, browser-history, print-styles, etc.)

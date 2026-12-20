@@ -4,19 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Visual Subnet Calculator - Fork</title>
-    <link rel="stylesheet" href="css/base.css?v=f1b8bfcc1279" />
-    <link href="css/main.css?v=f1b8bfcc1279" rel="stylesheet" />
-    <script type="importmap">{"imports":{"/js/allocate.js":"/js/allocate.js?v=f1b8bfcc1279","/js/cidr.js":"/js/cidr.js?v=f1b8bfcc1279","/js/design.js":"/js/design.js?v=f1b8bfcc1279","/js/dom.js":"/js/dom.js?v=f1b8bfcc1279","/js/main.js":"/js/main.js?v=f1b8bfcc1279","/js/net/family.js":"/js/net/family.js?v=f1b8bfcc1279","/js/net/ipv4.js":"/js/net/ipv4.js?v=f1b8bfcc1279","/js/net/ipv6.js":"/js/net/ipv6.js?v=f1b8bfcc1279","/js/state.js":"/js/state.js?v=f1b8bfcc1279","/js/table.js":"/js/table.js?v=f1b8bfcc1279","/js/ui.js":"/js/ui.js?v=f1b8bfcc1279"}}</script>
-    <link rel="modulepreload" href="js/allocate.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/design.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/dom.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/main.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/net/family.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/net/ipv4.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/net/ipv6.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/state.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/table.js?v=f1b8bfcc1279" />
-    <link rel="modulepreload" href="js/ui.js?v=f1b8bfcc1279" />
+    <link rel="stylesheet" href="css/base.css?v=33807bcf1448" />
+    <link href="css/main.css?v=33807bcf1448" rel="stylesheet" />
+    <script type="importmap">{"imports":{"/js/allocate.js":"/js/allocate.js?v=33807bcf1448","/js/cidr.js":"/js/cidr.js?v=33807bcf1448","/js/design.js":"/js/design.js?v=33807bcf1448","/js/dom.js":"/js/dom.js?v=33807bcf1448","/js/main.js":"/js/main.js?v=33807bcf1448","/js/net/family.js":"/js/net/family.js?v=33807bcf1448","/js/net/ipv4.js":"/js/net/ipv4.js?v=33807bcf1448","/js/net/ipv6.js":"/js/net/ipv6.js?v=33807bcf1448","/js/state.js":"/js/state.js?v=33807bcf1448","/js/table.js":"/js/table.js?v=33807bcf1448","/js/ui.js":"/js/ui.js?v=33807bcf1448"}}</script>
+    <link rel="modulepreload" href="js/allocate.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/design.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/dom.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/main.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/net/family.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/net/ipv4.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/net/ipv6.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/state.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/table.js?v=33807bcf1448" />
+    <link rel="modulepreload" href="js/ui.js?v=33807bcf1448" />
     <meta
       name="description"
       content="Quickly and easily design network layouts. Split and join subnets, add notes and colour, then copy the table or export the design."
@@ -186,13 +186,17 @@
               class="form-control"
               value="10.0.0.0"
               aria-label="Network Address"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              enterkeyhint="go"
               pattern="^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)"
               required
             />
           </div>
         </div>
         <div class="font-monospace col-auto">
-          <div style="height: 2rem"></div>
+          <div class="form-spacer" style="height: 2rem"></div>
           <div>/</div>
         </div>
         <div class="font-monospace col-lg-2 col-md-3 col-4">
@@ -209,14 +213,17 @@
               class="form-control w-10"
               value="16"
               aria-label="Network Size"
+              inputmode="numeric"
+              autocomplete="off"
+              enterkeyhint="go"
               pattern="^([0-9]|[12][0-9]|3[0-2])$"
               required
             />
           </div>
         </div>
         <div class="col-lg-2 col-md-3 col-3 font-">
-          <div style="height: 1.5rem"></div>
-          <div>
+          <div class="form-spacer" style="height: 1.5rem"></div>
+          <div class="form-actions">
             <button
               id="btn_go"
               class="btn btn-success mb-0 mt-auto"
@@ -404,7 +411,7 @@
                 </div>
               </div>
             </div>
-            <div class="mt-3">
+            <div class="mt-3 allocation-actions">
               <button
                 id="btn_auto_allocate"
                 class="btn btn-primary"
@@ -427,7 +434,7 @@
       <!-- Allocation Results - Outside collapsible area for visibility -->
       <div id="allocation_results" class="mb-3"></div>
 
-      <div class="text-end mb-2">
+      <div class="text-end mb-2 table-tools">
         <button
           type="button"
           class="btn btn-sm btn-outline-secondary me-2"
@@ -689,6 +696,9 @@
                   type="text"
                   class="form-control font-monospace"
                   id="mirrorNetwork"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  autocorrect="off"
                   placeholder="e.g., 10.200.0.0"
                   pattern="^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)"
                   required
@@ -773,6 +783,10 @@
                   id="importExportArea"
                   style="height: 510px"
                   aria-label="Import/Export Content"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck="false"
                 ></textarea>
                 <label for="importExportArea"></label>
               </div>
@@ -1250,7 +1264,7 @@
           </div>
         </div>
       </dialog>
-      <script type="module" src="js/main.js?v=f1b8bfcc1279"></script>
+      <script type="module" src="js/main.js?v=33807bcf1448"></script>
       <script>
         // Theme switcher functionality
         const htmlElement = document.documentElement;
