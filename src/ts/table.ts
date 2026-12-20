@@ -70,6 +70,8 @@ interface RowMemo {
     additionalColumns: boolean;
     /** Whether the row was drawn for the list a narrow screen shows. */
     compact: boolean;
+    /** How deep the row is in the design, which the list marks. */
+    depth: number;
     /** The usable range and host count depend on the mode. */
     mode: OperatingMode;
 }
@@ -125,6 +127,7 @@ function rememberRow(tr: Element, row: PlacedRow, mode: OperatingMode): void {
         joinSpans: row.joins.map(join => join.span),
         additionalColumns: app.additionalColumns,
         compact: drawn.compact,
+        depth: row.depth,
         mode,
     });
 }
@@ -311,6 +314,11 @@ function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo, mode:
         const hosts = tr.querySelector('td.row_hosts');
         if (hosts && hosts.textContent !== facts.hosts) setText(hosts, facts.hosts);
         known.mode = mode;
+    }
+    if (known.depth !== row.depth) {
+        // The same subnet under another base network
+        if (known.compact) tr.style.setProperty('--depth', String(row.depth));
+        known.depth = row.depth;
     }
     if (known.colspan !== row.colspan) {
         const split = tr.querySelector<HTMLTableCellElement>('td.split');

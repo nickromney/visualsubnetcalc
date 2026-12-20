@@ -132,7 +132,6 @@ Key functions:
 
 - `parseSubnetRequests()` - Parses user input with optional sorting
 - `isAligned()` (`net/ipv4.ts`) - Checks if an IP is properly aligned for its subnet size
-- `nextAligned()` (`net/ipv4.ts`) - Finds next properly aligned address for a subnet
 - `planAllocation()` (`allocate.ts`) - Places every request and the spare blocks between them; `main.ts` then splits the tree to match
 - `parseSubnetSize()` - Validates and parses subnet size inputs (empty, 0, /0, or /9-/32)
 

@@ -79,11 +79,16 @@ test.describe('Patched rows', () => {
   });
 
   test('a refused mode leaves the table as it was', async ({ page }) => {
-    // A /22 split into /30s, which AWS does not allow
-    await importDesign(
-      page,
-      design({ '10.0.248.0/21': { '10.0.248.0/22': {}, '10.0.252.0/22': { '10.0.252.0/30': {}, '10.0.252.4/30': {} } } }),
-    );
+    // The last /21 split down its lower half to a pair of /30s, which AWS does not allow
+    const lowerHalves = (third: number, prefix: number): object =>
+      prefix === 30
+        ? {}
+        : {
+            [`10.0.${third}.0/${prefix + 1}`]: lowerHalves(third, prefix + 1),
+            [`10.0.${third + (prefix < 24 ? 2 ** (23 - prefix) : 0)}.${prefix < 24 ? 0 : 2 ** (31 - prefix)}/${prefix + 1}`]: {},
+          };
+    await importDesign(page, design({ '10.0.248.0/21': lowerHalves(248, 21) }));
+    await expect(page.locator('#calcbody tr[aria-label="10.0.248.0/30"]')).toHaveCount(1);
     const before = await page.locator('#calcbody').innerHTML();
     await markRows(page);
     await clickById(page, 'dropdown_aws');
