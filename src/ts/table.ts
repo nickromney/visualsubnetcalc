@@ -5,6 +5,10 @@
 // A large design is drawn a window at a time: the rows on screen and some either side, with one empty row
 // above and one below standing in for the rest. Column widths come from the whole design, so they do not
 // change as the window moves.
+//
+// On a narrow screen the table is drawn as a list (main.css, "A phone"): each row is a block with its own
+// Split button and one Join button, which joins the subnet the row is in. The rows have the same cells, apart
+// from the Join cells, so the rest of the page finds them the same way.
 
 import { byId, escapeHtml, inputById } from './dom.js';
 import { cidrParts, type Cidr, type OperatingMode, type SubnetFacts } from './net/family.js';
@@ -64,6 +68,8 @@ interface RowMemo {
     joinSpans: number[];
     /** Whether the five additional cells were drawn. */
     additionalColumns: boolean;
+    /** Whether the row was drawn for the list a narrow screen shows. */
+    compact: boolean;
     /** The usable range and host count depend on the mode. */
     mode: OperatingMode;
 }
@@ -118,6 +124,7 @@ function rememberRow(tr: Element, row: PlacedRow, mode: OperatingMode): void {
         colspan: row.colspan,
         joinSpans: row.joins.map(join => join.span),
         additionalColumns: app.additionalColumns,
+        compact: drawn.compact,
         mode,
     });
 }
@@ -182,7 +189,7 @@ export function listRows(): readonly TableRow[] {
 export function lastJoin(): Cidr | undefined {
     const { rows } = collectRows(app.tree);
     for (let index = rows.length - 1; index >= 0; index--) {
-        const joins = joinCells(rows[index] as TableRow, index, 0, rows.length);
+        const joins = joinCells(rows[index] as TableRow, index, 0, rows.length, false);
         const last = joins.at(-1);
         if (last) return last.cidr;
     }
@@ -192,10 +199,15 @@ export function lastJoin(): Cidr | undefined {
 /**
  * The Join cells that sit on a row, nearest subnet first. A split subnet's cell sits on its first row. When
  * that row is above the drawn ones, the first drawn row carries the cell instead, shortened to the drawn rows.
+ * In the list a narrow screen shows, every row has one cell of its own, for the subnet it is in.
  */
-function joinCells(row: TableRow, index: number, start: number, end: number): JoinCell[] {
+function joinCells(row: TableRow, index: number, start: number, end: number, compact: boolean): JoinCell[] {
     const joins: JoinCell[] = [];
     if (row.prefix <= app.basePrefix) return joins;
+    if (compact) {
+        if (row.parent) joins.push({ cidr: row.parent.cidr, prefix: row.parent.prefix, span: 1, carried: false });
+        return joins;
+    }
     for (let ancestor = row.parent; ancestor !== null; ancestor = ancestor.parent) {
         const carried = ancestor.firstRow < index;
         if (carried && index !== start) break;
@@ -247,7 +259,13 @@ function rowHtml(row: PlacedRow, mode: OperatingMode): string {
     const rowId = rowIdFor(row);
     const cidr = `${network}/${prefix}`;
     const rowClass = facts.rowClass === '' ? '' : ` class="${facts.rowClass}"`;
-    const style = row.color === '' ? '' : ` style="background-color: ${row.color}" title="Colour: ${escapeHtml(colourName(row.color))}"`;
+    const compact = drawn.compact;
+    // The list marks how deep a row is in the design
+    const depth = compact ? `--depth: ${row.depth}` : '';
+    const style =
+        row.color === ''
+            ? depth && ` style="${depth}"`
+            : ` style="background-color: ${row.color}${depth && `; ${depth}`}" title="Colour: ${escapeHtml(colourName(row.color))}"`;
     // Opens the CIDR page in this tab. Back returns to the design.
     const address = `<a href="cidr#${cidr}" class="text-decoration-underline" data-tooltip="Explain this block">${cidr}</a>`;
     const cell = (header: string, className: string, text: string): string =>
@@ -260,7 +278,7 @@ function rowHtml(row: PlacedRow, mode: OperatingMode): string {
         cell('rangeHeader', 'row_range', facts.range) +
         cell('useableHeader', 'row_usable', facts.usable) +
         cell('hostsHeader', 'row_hosts', facts.hosts) +
-        `<td class="note"><label><input aria-labelledby="${rowId} noteHeader" type="text" class="form-control shadow-none p-0" data-subnet="${cidr}" value="${escapeHtml(row.note)}"></label></td>` +
+        `<td class="note"><label><input aria-labelledby="${rowId} noteHeader" type="text" class="form-control shadow-none p-0"${compact ? ' placeholder="Note"' : ''} data-subnet="${cidr}" value="${escapeHtml(row.note)}"></label></td>` +
         `<td data-subnet="${cidr}" aria-labelledby="${rowId} splitHeader" rowspan="1" colspan="${row.colspan}" class="split rotate" data-mutate-verb="split"><span>/${prefix}</span></td>`;
     for (const join of row.joins) {
         const joinCidr = escapeHtml(join.cidr);
@@ -341,6 +359,18 @@ let roomForTable: number | null = null;
  */
 function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: OperatingMode, oneLine: boolean): number {
     const table = byId('calc');
+    table.classList.toggle('compact', drawn.compact);
+    if (table.dataset['mode'] !== mode) table.dataset['mode'] = mode;
+    if (drawn.compact) {
+        // The list has no columns to size: main.css lays each row out
+        if (drawnColumns !== 'compact') {
+            table.querySelector('colgroup')?.replaceChildren();
+            table.style.minWidth = '';
+            drawnColumns = 'compact';
+        }
+        table.classList.toggle('one-line', oneLine);
+        return 1;
+    }
     const mutateColumns = table.classList.contains('split-join-hidden') ? 0 : maxDepth;
 
     let address = 0,
@@ -460,12 +490,20 @@ const WINDOW_MARGIN = 40;
 /** The height of one row in pixels, measured from drawn rows. Rows of a windowed table are all one height (main.css). */
 let rowPitch: number | null = null;
 const ROW_PITCH_GUESS = 44;
+/** What the rows looked like when rowPitch was measured. */
+let pitchMeasuredFor = '';
 
 /** True while printing, when every row has to be on the page. */
 let drawEverything = false;
 
 /** The rows drawn by the last render, and how many the design has. */
-let drawn = { start: 0, end: 0, total: 0, windowed: false };
+let drawn = { start: 0, end: 0, total: 0, windowed: false, compact: false };
+
+/** A screen too narrow for the table's columns. main.css uses the same width. */
+const narrowScreen = window.matchMedia('screen and (max-width: 40rem)');
+
+/** The list is for the screen. A printed page has the table. */
+const wantCompact = (): boolean => narrowScreen.matches && !drawEverything;
 
 const spacerAbove = makeSpacer();
 const spacerBelow = makeSpacer();
@@ -531,6 +569,14 @@ function draw(designChanged: boolean): void {
     // Text still being typed is saved first, the way leaving the field saves it, so that a row drawn below has it
     if (!designChanged) fieldInUse(tbody)?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     const { rows, maxDepth } = collectRows(app.tree);
+    const compact = wantCompact();
+    // The rows of the table and of the list are different heights, and a row of the list grows with the additional columns
+    const heights = `${compact} ${app.additionalColumns}`;
+    if (heights !== pitchMeasuredFor) {
+        rowPitch = null;
+        pitchMeasuredFor = heights;
+    }
+    drawn.compact = compact;
     const { start, end, windowed } = chooseWindow(tbody, rows.length);
     const columns = layOutColumns(rows, maxDepth, mode, windowed);
 
@@ -544,13 +590,19 @@ function draw(designChanged: boolean): void {
     const placed: PlacedRow[] = [];
     for (let index = start; index < end; index++) {
         const row = rows[index] as TableRow;
-        const joins = joinCells(row, index, start, end);
+        const joins = joinCells(row, index, start, end, compact);
         const signature = JSON.stringify([row.note, row.color, row.vlan]);
         const joinKey = joins.map(join => join.cidr).join(' ');
-        const next: PlacedRow = { ...row, joins, colspan: maxDepth - row.depth, signature, joinKey };
+        const next: PlacedRow = { ...row, joins, colspan: compact ? 1 : maxDepth - row.depth, signature, joinKey };
         const tr = previous.get(row.cidr);
         const known = tr && memos.get(tr);
-        if (tr && known && known.joinKey === joinKey && (known.signature === signature || (known.signature === null && !designChanged))) {
+        if (
+            tr &&
+            known &&
+            known.compact === compact &&
+            known.joinKey === joinKey &&
+            (known.signature === signature || (known.signature === null && !designChanged))
+        ) {
             next.tr = tr;
             reusable++;
         }
@@ -594,7 +646,7 @@ function draw(designChanged: boolean): void {
         }
     }
 
-    drawn = { start, end, total: rows.length, windowed };
+    drawn = { start, end, total: rows.length, windowed, compact };
     if (windowed) {
         if (rowPitch === null) {
             const first = tbody.firstElementChild;
@@ -636,6 +688,10 @@ window.addEventListener('resize', () => {
     rowPitch = null;
     if (drawn.windowed) draw(false);
 });
+// Turning a phone, or narrowing the window, swaps the table and the list
+narrowScreen.addEventListener('change', () => {
+    if (drawn.total > 0 && wantCompact() !== drawn.compact) draw(false);
+});
 
 // The Note column's width depends on the room the table has, which changes with the window and when a
 // scrollbar comes or goes. The browser reports it once at the start as well.
@@ -653,7 +709,7 @@ if (tableHolder) {
 function drawForPrint(printing: boolean): void {
     if (drawEverything === printing) return;
     drawEverything = printing;
-    if (printing ? drawn.windowed : drawn.total > WINDOW_FROM) draw(false);
+    if (wantCompact() !== drawn.compact || (printing ? drawn.windowed : drawn.total > WINDOW_FROM)) draw(false);
 }
 
 window.addEventListener('beforeprint', () => drawForPrint(true));

@@ -121,8 +121,11 @@ export function hideTooltip(target: HTMLElement): void {
 // Elements with a data-tooltip attribute show it on hover and keyboard focus
 let hintTarget: HTMLElement | null = null;
 
+/** A touch screen has no hover: a tap would leave the hint up, over the thing tapped. */
+const noHover = window.matchMedia('(hover: none)');
+
 function showHintFor(event: Event | null): void {
-    const target = event ? closestTo(event, '[data-tooltip]') : null;
+    const target = event && !noHover.matches ? closestTo(event, '[data-tooltip]') : null;
     if (target === hintTarget) return;
     if (hintTarget) hideTooltip(hintTarget);
     hintTarget = target;

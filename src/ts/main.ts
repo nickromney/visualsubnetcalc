@@ -213,6 +213,13 @@ for (const input of [networkInput, sizeInput]) {
         if (input.classList.contains('error')) validateField(input);
     });
     input.addEventListener('focusout', () => validateField(input));
+    // The form has no submit button, so Enter, or Go on a phone's keyboard, presses Go
+    input.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        input.blur();
+        byId('btn_go').click();
+    });
 }
 
 /** Starts a design from the form: a new base network, or the same layout moved to another network. */

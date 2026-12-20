@@ -5,6 +5,11 @@ project's releases up to v1.4.0 are on [its own page](https://github.com/ckabala
 
 ## Next release
 
+- **Phones.** On a screen up to 640px wide the page fits the screen, with no sideways scrolling. The table becomes a
+  list: each subnet shows its address, hosts, range and note, with its own Split button and a Join button that joins the
+  subnet it is in. Thin lines down the left edge show how deep a row is. While you choose colours the swatches stay at
+  the foot of the screen. Turn the phone sideways, or print, and the table is back. The IPv6 CIDR page fits too.
+- Enter in the Network Address or Network Size field presses Go.
 - **IPv6.** A second calculator at `/ipv6`, with a green banner so you can tell the two apart. Split, join, notes,
   colours, Mirror, Copy Table, Import / Export and the Back button all work. It reads any way of writing an address
   ([RFC 4291](https://www.rfc-editor.org/rfc/rfc4291)), prints the standard short form
