@@ -120,8 +120,7 @@ Located in `src/ts/allocate.ts` (planning) and `src/ts/main.ts` (the button), th
 - **Always starts fresh**: Clears `app.tree = {}` before allocating to prevent duplicates
 - **Multiple sort options**: Preserve input order (default), alphabetical by name, or optimize space usage
 - **Smart padding**: Adds spacing between allocations with intelligent look-ahead for alignment
-- **Flexible alignment**: Supports custom alignment boundaries (e.g., align all to /24)
-- **Selective alignment**: Option to align only large subnets while keeping small ones naturally aligned
+- **Flexible alignment**: Supports custom alignment boundaries (e.g., align all to /24). A subnet larger than the boundary starts on its own
 - **Visual splitting**: Uses recursive splitting to create the proper subnet hierarchy in the visual table
 - **Spare consolidation**: Creates properly-sized spare blocks instead of fragmented pieces
 
@@ -216,7 +215,7 @@ Up to 40rem (640px) wide, on screen only:
 
 #### Auto-Allocation Improvements
 - **Sort options**: Preserve order, alphabetical, or optimize space
-- **Alignment options**: Custom boundaries with selective application
+- **Alignment**: Custom boundaries; a subnet larger than the boundary keeps its own
 - **Smart padding**: Look-ahead logic considers next subnet's alignment
 - **Spare blocks**: Creates properly-sized blocks instead of fragments
 

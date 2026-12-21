@@ -59,15 +59,11 @@ test.describe('Auto-Allocation New Features', () => {
     });
   });
 
-  test.describe('Alignment Toggle Options', () => {
-    test('should align all subnets when checkbox is unchecked', async ({ page }) => {
+  test.describe('Alignment', () => {
+    test('should align every subnet to the alignment size', async ({ page }) => {
       await page.fill('#subnetRequests', 'subnet1 /28\nsubnet2 /27\nsubnet3 /26');
       await page.fill('#futureSubnetSize', '/25');
       await page.fill('#reserveSpace', '');
-
-      // Ensure "Only align large" is unchecked (default)
-      const checkbox = page.locator('#alignLargeOnly');
-      await checkbox.uncheck();
 
       await page.click('#btn_auto_allocate');
       await page.waitForTimeout(1000);
@@ -77,46 +73,6 @@ test.describe('Auto-Allocation New Features', () => {
       await expect(page.locator('#allocation_results')).toContainText('subnet2: 10.0.0.128/27');
       await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/26');
     });
-
-    test('should only align large subnets when checkbox is checked', async ({ page }) => {
-      await page.fill('#subnetRequests', 'small1 /28\nsmall2 /27\nlarge /25');
-      await page.fill('#futureSubnetSize', '/25');
-      await page.fill('#reserveSpace', '');
-
-      // Check "Only align large" option
-      const checkbox = page.locator('#alignLargeOnly');
-      await checkbox.check();
-
-      await page.click('#btn_auto_allocate');
-      await page.waitForTimeout(1000);
-
-      // Small subnets pack naturally, only /25 aligns to /25 boundary
-      await expect(page.locator('#allocation_results')).toContainText('small1: 10.0.0.0/28');
-      await expect(page.locator('#allocation_results')).toContainText('small2: 10.0.0.32/27'); // Naturally aligned to /27 boundary
-      await expect(page.locator('#allocation_results')).toContainText('large: 10.0.0.128/25'); // Aligned to /25 boundary
-    });
-
-    test('should handle complex scenario with padding and selective alignment', async ({ page }) => {
-      // 4 x /26 subnets with /26 padding and /24 alignment (only for large)
-      await page.fill('#subnetRequests', 'subnet1 /26\nsubnet2 /26\nsubnet3 /26\nsubnet4 /26\nlarge /24');
-      await page.fill('#reserveSpace', '/26');
-      await page.fill('#futureSubnetSize', '/24');
-      await page.check('#alignLargeOnly');
-
-      await page.click('#btn_auto_allocate');
-      await page.waitForTimeout(1000);
-
-      // With alignLargeOnly checked and /24 alignment:
-      // - /26 subnets won't force /24 alignment (they're smaller than /24)
-      // - But they still have /26 padding between them
-      // - The /24 will align to /24 boundary
-      await expect(page.locator('#allocation_results')).toContainText('subnet1: 10.0.0.0/26');
-      await expect(page.locator('#allocation_results')).toContainText('subnet2: 10.0.0.128/26'); // After /26 padding
-      await expect(page.locator('#allocation_results')).toContainText('subnet3: 10.0.1.0/26'); // After /26 padding
-      await expect(page.locator('#allocation_results')).toContainText('subnet4: 10.0.1.128/26'); // After /26 padding
-      // After subnet4 + /26 padding = 10.0.2.0, which is already /24 aligned
-      await expect(page.locator('#allocation_results')).toContainText('large: 10.0.2.0/24');
-    });
   });
 
   test('should combine sorting and alignment features correctly', async ({ page }) => {
@@ -124,7 +80,6 @@ test.describe('Auto-Allocation New Features', () => {
     await page.selectOption('#sortOrder', 'optimal'); // Will sort by size (largest first)
     await page.fill('#futureSubnetSize', '/24');
     await page.fill('#reserveSpace', '');
-    await page.uncheck('#alignLargeOnly'); // Align all to /24
 
     await page.click('#btn_auto_allocate');
     await page.waitForTimeout(1000);

@@ -62,10 +62,8 @@ export function parseSubnetRequests(text: string, sortOrder: SortOrder = 'preser
 export interface AllocationOptions {
     /** A block this size is left free after each subnet. */
     padding: number | null;
-    /** Subnets start on a boundary of this size. */
+    /** Subnets start on a boundary of this size, or on their own when that is coarser. */
     alignTo: number | null;
-    /** Apply `alignTo` only to subnets at least that large. */
-    alignLargeOnly: boolean;
 }
 
 export interface AllocationPlan {
@@ -81,15 +79,14 @@ export interface AllocationPlan {
  */
 export function planAllocation(base: Cidr, requests: readonly SubnetRequest[], options: AllocationOptions): AllocationPlan {
     const [baseNetwork, basePrefix] = cidrParts(base);
-    const { padding, alignTo, alignLargeOnly } = options;
+    const { padding, alignTo } = options;
     const allocations: Allocation[] = [];
     const errors: string[] = [];
     let current: number = readIpv4(baseNetwork);
     const end = current + blockSize(basePrefix);
 
     // A subnet always starts on its own boundary. An alignment size can only make that boundary coarser.
-    const boundaryFor = (size: number): number =>
-        alignTo !== null && (!alignLargeOnly || size <= alignTo) ? Math.max(blockSize(size), blockSize(alignTo)) : blockSize(size);
+    const boundaryFor = (size: number): number => (alignTo === null ? blockSize(size) : Math.max(blockSize(size), blockSize(alignTo)));
     const paddingSize = padding === null ? 0 : blockSize(padding);
     // Nothing is left free before the first subnet that is placed
     let leaveFree = 0;

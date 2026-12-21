@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=de8a8717e71a';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=de8a8717e71a';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=de8a8717e71a';
-import { cidrParts, toCidr } from './net/family.js?v=de8a8717e71a';
-import { app, family } from './state.js?v=de8a8717e71a';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=de8a8717e71a';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=de8a8717e71a';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=78696d4f59ad';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=78696d4f59ad';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=78696d4f59ad';
+import { cidrParts, toCidr } from './net/family.js?v=78696d4f59ad';
+import { app, family } from './state.js?v=78696d4f59ad';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=78696d4f59ad';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=78696d4f59ad';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -835,7 +835,6 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const { allocations, errors } = planAllocation(base, parsed.requests, {
             padding,
             alignTo,
-            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
         let html = '';
         if (allocations.length > 0) {

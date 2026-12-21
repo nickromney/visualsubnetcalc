@@ -56,9 +56,7 @@ test.describe('Auto-allocation keeps its promises', () => {
       const [{ planAllocation }, { readIpv4, blockSize }] = await Promise.all([import('/js/allocate.js'), import('/js/net/ipv4.js')]);
       const found: string[] = [];
       const sizes = [26, 27, 28, 30, 32];
-      const options = [null, 27, 29, 31].flatMap(alignTo =>
-        [null, 28, 24].flatMap(padding => [false, true].map(alignLargeOnly => ({ alignTo, padding, alignLargeOnly }))),
-      );
+      const options = [null, 27, 29, 31].flatMap(alignTo => [null, 28, 24].map(padding => ({ alignTo, padding })));
       for (const base of ['10.0.0.0/24', '10.0.0.96/27', '255.255.255.0/24', '255.255.255.192/26']) {
         const [network = '', prefix = ''] = base.split('/');
         const first = readIpv4(network);

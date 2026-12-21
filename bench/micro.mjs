@@ -121,7 +121,7 @@ for (const [name, family, base, mirror] of [
         20,
         () => {
           const parsed = allocate.parseSubnetRequests(requests, 'preserve');
-          return allocate.planAllocation('10.0.0.0/8', parsed.requests, { padding: 26, alignTo: 24, alignLargeOnly: true });
+          return allocate.planAllocation('10.0.0.0/8', parsed.requests, { padding: 26, alignTo: 24 });
         },
       ],
       ['v4 analyzeNetwork', 50, () => allocate.analyzeNetwork(tree, 16)],

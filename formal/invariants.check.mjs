@@ -116,13 +116,12 @@ function sweep(label, optFn, baseList, sizes, n, filter = () => true) {
 }
 const sizes = [26, 27, 28, 29, 30, 31, 32];
 const lowBases = ['10.0.0.0/24', '10.0.0.64/26', '10.0.1.128/25', '10.0.0.96/27'];
-const natural = () => [{ padding: null, alignTo: null, alignLargeOnly: false }];
+const natural = () => [{ padding: null, alignTo: null }];
 sweep('natural alignment, no padding, base below the top', natural, lowBases, sizes, 4);
 sweep('natural alignment, no padding, base at the top of the address space', natural, ['255.255.255.0/24', '255.255.255.192/26'], sizes, 4);
-sweep('natural + padding', () => [27, 29, 31].map(padding => ({ padding, alignTo: null, alignLargeOnly: false })), lowBases, sizes, 4);
-sweep('alignTo, all', () => [27, 29, 31].map(alignTo => ({ padding: null, alignTo, alignLargeOnly: false })), lowBases, sizes, 4);
-sweep('alignTo, large only', () => [27, 29, 31].map(alignTo => ({ padding: null, alignTo, alignLargeOnly: true })), lowBases, sizes, 4);
-sweep('alignTo no coarser than any request', () => [26].map(alignTo => ({ padding: null, alignTo, alignLargeOnly: false })), lowBases, sizes, 4);
+sweep('natural + padding', () => [27, 29, 31].map(padding => ({ padding, alignTo: null })), lowBases, sizes, 4);
+sweep('alignTo', () => [27, 29, 31].map(alignTo => ({ padding: null, alignTo })), lowBases, sizes, 4);
+sweep('alignTo no coarser than any request', () => [26].map(alignTo => ({ padding: null, alignTo })), lowBases, sizes, 4);
 // largest first: no spare blocks, and everything fits exactly when the total does
 check('O1 largest first (natural, no padding): no spares; all fit iff total <= base', () => { let n = 0;
   const rec = reqs => { if (reqs.length) for (const base of [...lowBases, '255.255.255.0/24']) { n++; const sorted = [...reqs].sort((a, b) => a.size - b.size); const { allocations: A, errors } = al.planAllocation(base, sorted, natural()[0]);

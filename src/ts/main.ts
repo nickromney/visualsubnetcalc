@@ -1036,7 +1036,6 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const { allocations, errors } = planAllocation(base, parsed.requests, {
             padding,
             alignTo,
-            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
 
         let html = '';
