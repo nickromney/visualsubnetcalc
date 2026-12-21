@@ -148,12 +148,6 @@ export function isAligned(network: string, prefix: number): boolean {
     return readIpv4(network) % blockSize(prefix) === 0;
 }
 
-/** The first address at or after `current` that can start a subnet of both sizes. */
-export function nextAligned(current: string, prefix: number, alignTo: number): DottedQuad {
-    const alignment = Math.max(blockSize(prefix), blockSize(alignTo));
-    return formatIpv4(Math.ceil(readIpv4(current) / alignment) * alignment);
-}
-
 export interface Allocation {
     name: string;
     network: string;

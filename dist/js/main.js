@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=33807bcf1448';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=33807bcf1448';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=33807bcf1448';
-import { cidrParts, toCidr } from './net/family.js?v=33807bcf1448';
-import { app, family } from './state.js?v=33807bcf1448';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=33807bcf1448';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=33807bcf1448';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=78696d4f59ad';
+import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=78696d4f59ad';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=78696d4f59ad';
+import { cidrParts, toCidr } from './net/family.js?v=78696d4f59ad';
+import { app, family } from './state.js?v=78696d4f59ad';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=78696d4f59ad';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=78696d4f59ad';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -714,9 +714,10 @@ byId('importBtn').addEventListener('click', () => {
     }
     catch (error) {
         console.error('Import failed:', error);
+        const reason = error instanceof Error && !(error instanceof SyntaxError) ? `<div class="pt-2">${escapeHtml(error.message)}.</div>` : '';
         showWarning(isOtherFamilyDesign(value)
             ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
-            : '<div>That is not a design exported from this calculator, so nothing was imported.</div>');
+            : `<div>That is not a design exported from this calculator, so nothing was imported.</div>${reason}`);
     }
 });
 byId('btn_import_export').addEventListener('click', () => {
@@ -834,7 +835,6 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const { allocations, errors } = planAllocation(base, parsed.requests, {
             padding,
             alignTo,
-            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
         let html = '';
         if (allocations.length > 0) {
@@ -881,7 +881,7 @@ byId('btn_auto_allocate').addEventListener('click', () => {
     }
 });
 byId('btn_validate_alignment').addEventListener('click', () => {
-    const analysis = analyzeNetwork(app.tree, typedPrefix());
+    const analysis = analyzeNetwork(app.tree, app.basePrefix);
     let html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">' +
         `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>` +
         `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>` +

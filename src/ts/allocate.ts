@@ -1,7 +1,7 @@
 // Auto-allocation and network analysis for IPv4. Pure calculation: the page shows the results.
 
 import { cidrParts, toCidr, type Cidr } from './net/family.js';
-import { blockSize, formatIpv4, isAligned, nextAligned, readIpv4, spareBlocks, type Allocation } from './net/ipv4.js';
+import { blockSize, formatIpv4, isAligned, readIpv4, spareBlocks, type Allocation } from './net/ipv4.js';
 import { childKeys, hasChildren, type SubnetNode, type SubnetTree } from './design.js';
 
 export type SortOrder = 'preserve' | 'alphabetical' | 'optimal';
@@ -62,10 +62,8 @@ export function parseSubnetRequests(text: string, sortOrder: SortOrder = 'preser
 export interface AllocationOptions {
     /** A block this size is left free after each subnet. */
     padding: number | null;
-    /** Subnets start on a boundary of this size. */
+    /** Subnets start on a boundary of this size, or on their own when that is coarser. */
     alignTo: number | null;
-    /** Apply `alignTo` only to subnets at least that large. */
-    alignLargeOnly: boolean;
 }
 
 export interface AllocationPlan {
@@ -74,43 +72,39 @@ export interface AllocationPlan {
     errors: string[];
 }
 
-/** Places each request in turn inside the base network, filling every gap with spare blocks. */
+/**
+ * Places each request in turn inside the base network, filling the gap before it with spare blocks.
+ * Addresses stay numbers until a block is written down, so the top of the address space, 2^32, is a place
+ * like any other and not 0.0.0.0. formal/invariants.dfy proves the plan is aligned blocks laid end to end.
+ */
 export function planAllocation(base: Cidr, requests: readonly SubnetRequest[], options: AllocationOptions): AllocationPlan {
     const [baseNetwork, basePrefix] = cidrParts(base);
-    const { padding, alignTo, alignLargeOnly } = options;
+    const { padding, alignTo } = options;
     const allocations: Allocation[] = [];
     const errors: string[] = [];
     let current: number = readIpv4(baseNetwork);
     const end = current + blockSize(basePrefix);
 
-    // Natural alignment unless an alignment size applies to this request
-    const alignFor = (size: number): number => (alignTo !== null && (!alignLargeOnly || size <= alignTo) ? alignTo : size);
-    const alignedFrom = (address: number, size: number): number =>
-        isAligned(formatIpv4(address), size) ? address : readIpv4(nextAligned(formatIpv4(address), size, size));
+    // A subnet always starts on its own boundary. An alignment size can only make that boundary coarser.
+    const boundaryFor = (size: number): number => (alignTo === null ? blockSize(size) : Math.max(blockSize(size), blockSize(alignTo)));
+    const paddingSize = padding === null ? 0 : blockSize(padding);
+    // Nothing is left free before the first subnet that is placed
+    let leaveFree = 0;
 
-    for (const [index, request] of requests.entries()) {
-        const aligned = alignedFrom(current, alignFor(request.size));
-        allocations.push(...spareBlocks(current, aligned));
-        current = aligned;
-
+    for (const request of requests) {
+        const boundary = boundaryFor(request.size);
+        const start = Math.ceil((current + leaveFree) / boundary) * boundary;
         const size = blockSize(request.size);
-        if (current + size > end) {
+        // A request that does not fit leaves no trace, so a smaller one after it can still take the room
+        if (start + size > end) {
             errors.push(`Not enough space for ${request.name} /${request.size}`);
             continue;
         }
-        const network = formatIpv4(current);
+        allocations.push(...spareBlocks(current, start));
+        const network = formatIpv4(start);
         allocations.push({ name: request.name, network, size: request.size, cidr: toCidr(network, request.size) });
-        current += size;
-
-        // Leave the padding, then line up for the next request, and mark what was skipped as spare
-        const next = requests[index + 1];
-        if (next !== undefined) {
-            const target = alignedFrom(current + (padding === null ? 0 : blockSize(padding)), alignFor(next.size));
-            if (target > current) {
-                allocations.push(...spareBlocks(current, target));
-                current = target;
-            }
-        }
+        current = start + size;
+        leaveFree = paddingSize;
     }
     return { allocations, errors };
 }

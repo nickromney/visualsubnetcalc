@@ -1,5 +1,8 @@
 # Formal model of the subnet maths
 
+`invariants.dfy` proves what the page takes for granted about a design and about auto-allocation.
+`bitvectors.smt2` proves, with z3, that the 32-bit operators in `ipv4.ts` compute what the model's arithmetic says.
+
 `subnet.dfy` is a Dafny model of the pure IPv4/CIDR functions in `src/ts/net/ipv4.ts` and `src/ts/design.ts`, with proofs
 of their properties. `ipv6.dfy` does the same for `src/ts/net/ipv6.ts`. `vectors.dfy` prints test vectors computed by
 both models, stored as `vectors.json`. `src/tests/formal-conformance.spec.ts` runs the real compiled functions in the
@@ -8,13 +11,16 @@ browser against those vectors.
 ## Run
 
 ```bash
-npm run verify-proofs                     # dafny verify + check vectors.json is current
+npm run verify-proofs                     # dafny verify + check vectors.json is current + z3 on bitvectors.smt2
 npm run verify-proofs -- --write-vectors  # regenerate vectors.json after changing the model
 dafny verify formal/*.dfy                 # proofs only
+node formal/invariants.check.mjs          # after npm run build: the same invariants, tried on the built code
 ```
 
-This needs Dafny 4.x with z3; the vector step also needs `python3`. The lefthook pre-push
-`verify-proofs` command skips with a notice when `dafny` is not installed.
+This needs Dafny 4.x and `z3` on the PATH; the vector step also needs `python3`. The whole gate takes about
+ten seconds. `invariants.check.mjs` takes longer and is not part of it: run it by hand after changing
+`design.ts` or `allocate.ts`. The lefthook pre-push `verify-proofs` command skips with a notice when
+`dafny` is not installed, and skips the z3 step when `z3` is not on the PATH.
 
 ## What is proved
 
@@ -43,6 +49,25 @@ This needs Dafny 4.x with z3; the vector step also needs `python3`. The lefthook
 | `count64s`, the Addresses column | `Count64`, `BlockSize` | `Count64Spec` | The number of `/64` networks times 2^64 is the block size. |
 | `addressType` (Type column) | `Ranges`, `Classify` | `NamedMeansInside`, `MixedMeansContains`, `ReservedMeansApart` | A named type means the whole subnet is inside a range of that type. Mixed means the subnet holds a whole special range and more. Reserved means it touches none. |
 
+### The design and auto-allocation (`invariants.dfy`)
+
+| Code | Model | Lemmas | Guarantee |
+|---|---|---|---|
+| A design made by Go, Split and Join (`design.ts`, `table.ts`) | `Tree`, `Rows` | `RowsTile`, `AnalysisIsAlwaysClean`, `RowsWithinMode` | The rows tile the base network exactly, in address order, each aligned. So "Analyze Network" can only report 100% used, no gaps and no overlaps for such a design. A design no deeper than the cloud mode allows has no row below the mode's minimum. |
+| `findParent` | `Contains` | `FindParentHasOneWayDown` | A subnet inside a split parent is inside exactly one half, so the search has one way down. |
+| `planAllocation` | `Plan`, `PlanEnd`, `Boundary`, `AlignUp` | `AlignUpSpec`, `PlanSpec`, `LargestFirstLeavesNoGap`, `AlignToCoarserIsSafe` | For any requests, padding and alignment size, the plan is aligned blocks laid end to end from the start of the base, and it ends inside the base. Largest first needs no spare blocks. |
+| Why the loop is written as it is | | `CounterexampleAlignToFinerThanRequest`, `CounterexampleBoundaryPastTheBase`, `CounterexampleWrapAtTheTop` | Three inputs that broke an earlier loop, each as a verified fact of the arithmetic. `src/tests/invariants.spec.ts` runs them against the page. |
+
+`parseDesign` refuses an imported design that is not such a tree, so the model's `Tree` covers imports too.
+That check is tested (`src/tests/invariants.spec.ts`), not proved.
+
+### 32-bit operators (`bitvectors.smt2`)
+
+For every prefix length, on all 2^32 addresses: `address & prefixMask(prefix)` is the address minus its
+remainder by the block size; reading a printed address gives the address back, with every octet 0 to 255;
+`subnetFromNthKey(to, nthSubnetKey(from, subnet))` is `subnet - from + to` modulo 2^32; and the upper half of
+a split is the same whether made with `+` (IPv4) or `|` (IPv6, at 32 bits).
+
 `dafny verify formal/*.dfy` reports 0 errors and no warnings. The proofs use no `assume`,
 `{:axiom}` or `{:verify false}`. `GetNetworkLoop` uses `{:isolate_assertions}`, which only
 changes how the verifier splits the work.
@@ -63,13 +88,15 @@ changes how the verifier splits the work.
   checks it on about 550 vectors, including edge cases: `0.0.0.0`, `255.255.255.255`, `/0`
   inside `/0` (where JS shifts by 32), `/31`, `/32`, and share keys whose `nth << size`
   overflows int32. It is a test, not a proof.
-- **The bit-level bridge is checked, not proved.** `GetNetworkLoop` shows that the loop equals
-  `ip & HostMask(len)` on `bv32`. That this equals the arithmetic `NetworkOf` is checked by the
-  `get_network` vectors, not proved.
+- **The bit-level bridge is proved for the operators, not for the text.** `bitvectors.smt2` proves the
+  mask, octet and shift identities on 32-bit values. That `parseInt` and template strings turn digits
+  into those values and back is checked by the vectors, not proved.
+- **The design is modelled as a tree, the code keeps it as nested objects.** That `splitSubnet` and
+  `joinSubnet` keep the objects in the model's shape is checked by `invariants.check.mjs` on random
+  sequences of changes, not proved.
 - **String parsing is modelled only for well-formed keys.** `ParseDec` and `B36Val` model
   `parseInt(s, 10)` and `parseInt(c, 36)` on digit-only input. Malformed URLs are out of scope.
-- **Only the pure core is in scope.** DOM rendering, jQuery handlers, the auto-allocation driver
-  loop (padding, alignment and the "not enough space" checks) and `mutate_subnet_map` are not
+- **Only the pure core is in scope.** DOM rendering, event handlers and browser history are not
   modelled. The Playwright suites still cover them.
 - **Provider reservations** come from `AGENTS.md` and the provider docs linked in `main.ts`.
   If a provider changes its rules, the `DocumentedReserved` table must change as well.

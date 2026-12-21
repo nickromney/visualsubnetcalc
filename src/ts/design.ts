@@ -124,6 +124,11 @@ export function setProperty(parent: SubnetTree, network: Cidr, property: Propert
     } else {
         node[`_${property}`] = value;
     }
+    // Kept in one order whichever was set first, so the design reads back from history as the same text
+    const details: SubnetNode = {};
+    copyDetails(node, details);
+    for (const detail of DETAILS) delete node[detail];
+    copyDetails(details, node);
 }
 
 export function removeColors(tree: SubnetTree | SubnetNode): void {
@@ -212,9 +217,16 @@ function canonicalCidr(family: Family, key: string): Cidr | undefined {
     return toCidr(family.canonical(address), Number(prefix));
 }
 
-function parseNode(family: Family, value: unknown): SubnetNode {
+/**
+ * A subnet is a row, or is split into exactly its two halves. The page finds, joins and draws subnets on
+ * that ground, so a design that puts anything else inside a subnet is refused.
+ */
+function parseNode(family: Family, cidr: Cidr, value: unknown): SubnetNode {
     if (!isRecord(value)) throw new Error('A subnet in the design is not an object');
+    const [address, prefix] = cidrParts(cidr);
+    if (family.networkOf(address, prefix) !== address) throw new Error(`${cidr} does not start on a /${prefix} boundary`);
     const node: SubnetNode = {};
+    const children = new Map<Cidr, unknown>();
     for (const [key, child] of Object.entries(value)) {
         if (key === '_note' || key === '_color') {
             node[key] = String(child);
@@ -222,11 +234,18 @@ function parseNode(family: Family, value: unknown): SubnetNode {
             // Anything that is not a VLAN ID is left out, as the table would refuse it
             if (isVlanId(String(child))) node._vlan = String(child);
         } else if (isSubnetKey(key)) {
-            const cidr = canonicalCidr(family, key);
-            if (cidr === undefined) throw new Error(`${key} is not a CIDR block`);
-            if (cidr in node) throw new Error(`${cidr} is in the design twice`);
-            node[cidr] = parseNode(family, child);
+            const childCidr = canonicalCidr(family, key);
+            if (childCidr === undefined) throw new Error(`${key} is not a CIDR block`);
+            if (children.has(childCidr)) throw new Error(`${childCidr} is in the design twice`);
+            children.set(childCidr, child);
         }
+    }
+    if (children.size > 0) {
+        const halves = family.split(address, prefix);
+        if (children.size !== 2 || !halves.every(half => children.has(half))) {
+            throw new Error(`${cidr} is not split into its two halves, ${halves.join(' and ')}`);
+        }
+        for (const half of halves) node[half] = parseNode(family, half, children.get(half));
     }
     return node;
 }
@@ -253,7 +272,11 @@ export function parseDesign(family: Family, value: unknown): Design {
         throw new Error('The design must have one base network, and every subnet must be a CIDR block');
     }
 
-    const tree: SubnetTree = { [base]: parseNode(family, value['subnets'][root]) };
+    const tree: SubnetTree = { [base]: parseNode(family, base, value['subnets'][root]) };
+    const smallest = family.smallestPrefix(mode as OperatingMode);
+    if (!fitsSmallestPrefix(tree, smallest)) {
+        throw new Error(`This design has a subnet smaller than /${smallest}, the smallest its cloud mode allows`);
+    }
     return {
         config_version: version,
         ...(mode === 'Standard' ? {} : { operating_mode: mode as OperatingMode }),

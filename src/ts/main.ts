@@ -890,10 +890,13 @@ byId('importBtn').addEventListener('click', () => {
         importDesign(value);
     } catch (error) {
         console.error('Import failed:', error);
+        // Text that is not JSON has no reason worth showing. A design that was read and refused does.
+        const reason =
+            error instanceof Error && !(error instanceof SyntaxError) ? `<div class="pt-2">${escapeHtml(error.message)}.</div>` : '';
         showWarning(
             isOtherFamilyDesign(value)
                 ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
-                : '<div>That is not a design exported from this calculator, so nothing was imported.</div>',
+                : `<div>That is not a design exported from this calculator, so nothing was imported.</div>${reason}`,
         );
     }
 });
@@ -1033,7 +1036,6 @@ byId('btn_auto_allocate').addEventListener('click', () => {
         const { allocations, errors } = planAllocation(base, parsed.requests, {
             padding,
             alignTo,
-            alignLargeOnly: inputById('alignLargeOnly').checked,
         });
 
         let html = '';
@@ -1090,7 +1092,8 @@ byId('btn_auto_allocate').addEventListener('click', () => {
 });
 
 byId('btn_validate_alignment').addEventListener('click', () => {
-    const analysis = analyzeNetwork(app.tree, typedPrefix());
+    // The design's own size: the form can hold one that was typed and never applied
+    const analysis = analyzeNetwork(app.tree, app.basePrefix);
     let html = alertBox(
         'info',
         '<h6>Network Analysis:</h6><ul class="mb-0">' +
