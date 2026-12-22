@@ -36,7 +36,7 @@ function copyDetails(from: SubnetNode, to: SubnetNode): void {
 
 /** IEEE 802.1Q: 0 and 4095 are reserved, so a VLAN ID is 1 to 4094. */
 export function isVlanId(text: string): boolean {
-    return /^([1-9]\d{0,2}|[1-3]\d{3}|40[0-8]\d|409[0-4])$/.test(text);
+    return /^[1-9]\d{0,3}$/.test(text) && Number(text) <= 4094;
 }
 
 // --- Reading the tree ----------------------------------------------------------------------------------
@@ -190,18 +190,18 @@ export function rebaseTree(family: Family, tree: SubnetTree, to: Cidr): SubnetTr
 
 // --- Import and export -----------------------------------------------------------------------------------
 
+/** A design as it is written out. Standard mode is the default, so it is left out. */
+function designOf(version: Design['config_version'], mode: OperatingMode, base: Cidr, subnets: SubnetTree): Design {
+    return { config_version: version, ...(mode === 'Standard' ? {} : { operating_mode: mode }), base_network: base, subnets };
+}
+
 export function exportDesign(tree: SubnetTree, mode: OperatingMode): Design {
     const base = baseNetworkOf(tree);
     if (base === undefined) throw new Error('There is no network to export');
-    return {
-        config_version: '2',
-        ...(mode === 'Standard' ? {} : { operating_mode: mode }),
-        base_network: base,
-        subnets: tree,
-    };
+    return designOf('2', mode, base, tree);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -210,11 +210,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * keys as text, so "2001:0DB8::/32" has to become "2001:db8::/32" on the way in.
  */
 function canonicalCidr(family: Family, key: string): Cidr | undefined {
-    const parts = key.split('/');
-    const [address, prefix] = parts;
-    if (parts.length !== 2 || address === undefined || prefix === undefined) return undefined;
-    if (!family.isAddress(address) || !family.isPrefix(prefix)) return undefined;
+    const [address = '', prefix = '', extra] = key.split('/');
+    if (extra !== undefined || !family.isAddress(address) || !family.isPrefix(prefix)) return undefined;
     return toCidr(family.canonical(address), Number(prefix));
+}
+
+/** The note, colour and VLAN ID of a subnet. A VLAN that is not a VLAN ID is left out, as the table would refuse it. */
+function readDetails(value: Record<string, unknown>): SubnetNode {
+    const node: SubnetNode = {};
+    for (const detail of DETAILS) {
+        if (Object.hasOwn(value, detail)) node[detail] = String(value[detail]);
+    }
+    if (node._vlan !== undefined && !isVlanId(node._vlan)) delete node._vlan;
+    return node;
+}
+
+/** The subnets inside a subnet, keyed as the page writes them. Throws when a key is not a CIDR block or is there twice. */
+function readChildren(family: Family, value: Record<string, unknown>): Map<Cidr, unknown> {
+    const children = new Map<Cidr, unknown>();
+    for (const [key, child] of Object.entries(value)) {
+        if (!isSubnetKey(key)) continue;
+        const childCidr = canonicalCidr(family, key);
+        if (childCidr === undefined) throw new Error(`${key} is not a CIDR block`);
+        if (children.has(childCidr)) throw new Error(`${childCidr} is in the design twice`);
+        children.set(childCidr, child);
+    }
+    return children;
 }
 
 /**
@@ -225,28 +246,14 @@ function parseNode(family: Family, cidr: Cidr, value: unknown): SubnetNode {
     if (!isRecord(value)) throw new Error('A subnet in the design is not an object');
     const [address, prefix] = cidrParts(cidr);
     if (family.networkOf(address, prefix) !== address) throw new Error(`${cidr} does not start on a /${prefix} boundary`);
-    const node: SubnetNode = {};
-    const children = new Map<Cidr, unknown>();
-    for (const [key, child] of Object.entries(value)) {
-        if (key === '_note' || key === '_color') {
-            node[key] = String(child);
-        } else if (key === '_vlan') {
-            // Anything that is not a VLAN ID is left out, as the table would refuse it
-            if (isVlanId(String(child))) node._vlan = String(child);
-        } else if (isSubnetKey(key)) {
-            const childCidr = canonicalCidr(family, key);
-            if (childCidr === undefined) throw new Error(`${key} is not a CIDR block`);
-            if (children.has(childCidr)) throw new Error(`${childCidr} is in the design twice`);
-            children.set(childCidr, child);
-        }
+    const node = readDetails(value);
+    const children = readChildren(family, value);
+    if (children.size === 0) return node;
+    const halves = family.split(address, prefix);
+    if (children.size !== 2 || !halves.every(half => children.has(half))) {
+        throw new Error(`${cidr} is not split into its two halves, ${halves.join(' and ')}`);
     }
-    if (children.size > 0) {
-        const halves = family.split(address, prefix);
-        if (children.size !== 2 || !halves.every(half => children.has(half))) {
-            throw new Error(`${cidr} is not split into its two halves, ${halves.join(' and ')}`);
-        }
-        for (const half of halves) node[half] = parseNode(family, half, children.get(half));
-    }
+    for (const half of halves) node[half] = parseNode(family, half, children.get(half));
     return node;
 }
 
@@ -254,33 +261,32 @@ function parseNode(family: Family, cidr: Cidr, value: unknown): SubnetNode {
  * Checks everything before the page changes, so that a bad import leaves the current design alone.
  * Throws an Error that says what is wrong.
  */
+/** The design's one base network. In version 1, which has no base_network, it is the only top-level subnet. */
+function readBase(family: Family, subnets: Record<string, unknown>, written: unknown): Cidr {
+    const [root = '', ...others] = Object.keys(subnets);
+    const base = canonicalCidr(family, typeof written === 'string' ? written : '');
+    if (others.length > 0 || base === undefined || canonicalCidr(family, root) !== base) {
+        throw new Error('The design must have one base network, and every subnet must be a CIDR block');
+    }
+    return base;
+}
+
 export function parseDesign(family: Family, value: unknown): Design {
     if (!isRecord(value) || !isRecord(value['subnets'])) throw new Error('This is not a subnet design');
+    const subnets = value['subnets'];
 
     // Version 1 exports have no base_network. Anything else is read as the current format.
     const version = value['config_version'] === '1' ? '1' : '2';
 
-    const mode = value['operating_mode'] ?? 'Standard';
-    if (!family.modes.some(known => known === mode)) throw new Error('This design has an unknown cloud mode');
+    const mode = (value['operating_mode'] ?? 'Standard') as OperatingMode;
+    if (!family.modes.includes(mode)) throw new Error('This design has an unknown cloud mode');
 
-    // In version 1 the only top-level subnet is the base network
-    const roots = Object.keys(value['subnets']);
-    const [root] = roots;
-    const written = version === '1' ? root : value['base_network'];
-    const base = typeof written === 'string' ? canonicalCidr(family, written) : undefined;
-    if (root === undefined || roots.length !== 1 || base === undefined || canonicalCidr(family, root) !== base) {
-        throw new Error('The design must have one base network, and every subnet must be a CIDR block');
-    }
-
-    const tree: SubnetTree = { [base]: parseNode(family, base, value['subnets'][root]) };
-    const smallest = family.smallestPrefix(mode as OperatingMode);
+    const [root = ''] = Object.keys(subnets);
+    const base = readBase(family, subnets, version === '1' ? root : value['base_network']);
+    const tree: SubnetTree = { [base]: parseNode(family, base, subnets[root]) };
+    const smallest = family.smallestPrefix(mode);
     if (!fitsSmallestPrefix(tree, smallest)) {
         throw new Error(`This design has a subnet smaller than /${smallest}, the smallest its cloud mode allows`);
     }
-    return {
-        config_version: version,
-        ...(mode === 'Standard' ? {} : { operating_mode: mode as OperatingMode }),
-        base_network: base,
-        subnets: sortTree(family, tree),
-    };
+    return designOf(version, mode, base, sortTree(family, tree));
 }

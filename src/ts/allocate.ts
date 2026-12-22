@@ -15,47 +15,50 @@ export interface SubnetRequest {
  * Reads a padding or alignment size. Accepts empty, "0", "/0", "9" to "32" and "/9" to "/32".
  * Returns null for none and 'invalid' for anything else.
  */
+/** Auto-allocation places subnets from /9 to /32. */
+const isAllocatableSize = (size: number): boolean => size >= 9 && size <= 32;
+
 export function parseSubnetSize(input: string): number | null | 'invalid' {
     const trimmed = input.trim();
-    if (trimmed === '' || trimmed === '0' || trimmed === '/0') return null;
-    const digits = trimmed.startsWith('/') ? trimmed.slice(1) : trimmed;
-    if (!/^\d+$/.test(digits)) return 'invalid';
-    const size = parseInt(digits, 10);
-    return size < 9 || size > 32 ? 'invalid' : size;
+    if (/^(\/?0)?$/.test(trimmed)) return null;
+    const size = Number(/^\/?(\d+)$/.exec(trimmed)?.[1]);
+    return isAllocatableSize(size) ? size : 'invalid';
 }
 
 export type ParsedRequests = { ok: true; requests: SubnetRequest[] } | { ok: false; errors: string[] };
 
+/** One line of requests: the request, an error, or null for a blank line. */
+function parseRequestLine(line: string, index: number): SubnetRequest | string | null {
+    const trimmed = line.trim();
+    if (trimmed === '') return null;
+    const [, rawName, rawSize] = /^(.+?)\s+\/?(\d+)$/.exec(trimmed) ?? [];
+    if (rawName === undefined || rawSize === undefined) {
+        return `Line ${index + 1}: Invalid format "${trimmed}" (use "name /size" or "name size")`;
+    }
+    const name = rawName.trim();
+    const size = parseInt(rawSize, 10);
+    return isAllocatableSize(size) ? { name, size } : `${name}: Invalid subnet size /${size} (must be /9 to /32)`;
+}
+
+const REQUEST_ORDER: Record<SortOrder, ((a: SubnetRequest, b: SubnetRequest) => number) | null> = {
+    preserve: null,
+    alphabetical: (a, b) => a.name.localeCompare(b.name),
+    // Largest first packs best, because big blocks have the fewest places they can start
+    optimal: (a, b) => a.size - b.size,
+};
+
 /** Reads one request per line, as "name /size" or "name size". */
 export function parseSubnetRequests(text: string, sortOrder: SortOrder = 'preserve'): ParsedRequests {
-    const requests: SubnetRequest[] = [];
-    const errors: string[] = [];
-
-    for (const [index, line] of text.trim().split('\n').entries()) {
-        const trimmed = line.trim();
-        if (trimmed === '') continue;
-        const match = /^(.+?)\s+\/?(\d+)$/.exec(trimmed);
-        const [, rawName, rawSize] = match ?? [];
-        if (rawName === undefined || rawSize === undefined) {
-            errors.push(`Line ${index + 1}: Invalid format "${trimmed}" (use "name /size" or "name size")`);
-            continue;
-        }
-        const name = rawName.trim();
-        const size = parseInt(rawSize, 10);
-        if (size < 9 || size > 32) {
-            errors.push(`${name}: Invalid subnet size /${size} (must be /9 to /32)`);
-        } else {
-            requests.push({ name, size });
-        }
-    }
+    const lines = text
+        .trim()
+        .split('\n')
+        .map(parseRequestLine)
+        .filter(line => line !== null);
+    const errors = lines.filter(line => typeof line === 'string');
     if (errors.length > 0) return { ok: false, errors };
-
-    if (sortOrder === 'alphabetical') {
-        requests.sort((a, b) => a.name.localeCompare(b.name));
-    } else if (sortOrder === 'optimal') {
-        // Largest first packs best, because big blocks have the fewest places they can start
-        requests.sort((a, b) => a.size - b.size);
-    }
+    const requests = lines.filter(line => typeof line !== 'string');
+    const order = REQUEST_ORDER[sortOrder];
+    if (order) requests.sort(order);
     return { ok: true, requests };
 }
 

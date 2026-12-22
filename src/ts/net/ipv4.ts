@@ -1,7 +1,7 @@
 // IPv4 and CIDR maths on plain numbers. formal/subnet.dfy proves these functions, and
 // formal-conformance.spec.ts runs this file against the vectors that model prints.
 
-import { cidrParts, toCidr, type Cidr, type Family, type OperatingMode, type SubnetFacts } from './family.js';
+import { cidrParts, containsWith, toCidr, type Cidr, type Family, type OperatingMode, type SubnetFacts } from './family.js';
 
 declare const brand: unique symbol;
 type Brand<T, Name> = T & { readonly [brand]: Name };
@@ -84,8 +84,10 @@ export function block<const S extends string>(literal: S & CidrLiteral<S>): Ipv4
 
 // --- Text ------------------------------------------------------------------------------------------
 
-export const IPV4_PATTERN =
-    /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+/** 0 to 255, with or without leading zeros. */
+const OCTET = '(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)';
+
+export const IPV4_PATTERN = new RegExp(`^${Array(4).fill(OCTET).join('\\.')}$`);
 
 export function isIpv4Prefix(value: number): value is Ipv4Prefix {
     return Number.isInteger(value) && value >= 0 && value <= 32;
@@ -297,13 +299,7 @@ export const ipv4: Family = {
     canonical: address => formatIpv4(readIpv4(address)),
     networkOf: networkText,
     split: splitNetwork,
-    contains(outer, inner) {
-        const [outerIp, outerPrefix] = cidrParts(outer);
-        const [innerIp, innerPrefix] = cidrParts(inner);
-        const start = readIpv4(outerIp);
-        const target = readIpv4(innerIp);
-        return outerPrefix <= innerPrefix && target >= start && target <= lastAddress(start, outerPrefix);
-    },
+    contains: containsWith(readIpv4, lastAddress),
     compare: (a, b) => readIpv4(a) - readIpv4(b),
     rebase: (subnet, from, to) => subnetFromNthKey(to, nthSubnetKey(from, subnet)),
     facts,

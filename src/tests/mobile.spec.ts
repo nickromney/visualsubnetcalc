@@ -177,14 +177,18 @@ test.describe('On a phone', () => {
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
     await expect(page.locator('#calcbody tr.spacer')).toHaveCount(2);
-    const drawn = await rows(page).evaluateAll(all => ({
-      count: all.length,
-      heights: [...new Set(all.map(row => Math.round(row.getBoundingClientRect().height)))],
-      clippedAddresses: all.filter(row => {
-        const cell = row.querySelector('.row_address')!;
-        return cell.scrollWidth > cell.clientWidth;
-      }).length,
-    }));
+    // Found and measured in one call: scrolling draws the rows again, and a row found before that is gone by the time it is measured
+    const drawn = await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('#calcbody tr:not(.spacer)')];
+      return {
+        count: all.length,
+        heights: [...new Set(all.map(row => Math.round(row.getBoundingClientRect().height)))],
+        clippedAddresses: all.filter(row => {
+          const cell = row.querySelector('.row_address')!;
+          return cell.scrollWidth > cell.clientWidth;
+        }).length,
+      };
+    });
     expect(drawn.count).toBeLessThan(512);
     expect(drawn.heights).toHaveLength(1);
     expect(drawn.clippedAddresses).toBe(0);

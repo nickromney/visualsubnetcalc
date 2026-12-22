@@ -41,6 +41,28 @@ function setPanelOpen(panel: HTMLElement, open: boolean): void {
     }
 }
 
+/** Opens or closes a panel. A panel in a group closes the others in it as it opens. */
+function togglePanel(panel: HTMLElement): void {
+    const open = !panel.classList.contains('show');
+    const group = panel.dataset['bsParent'];
+    if (open && group) {
+        for (const other of document.querySelectorAll<HTMLElement>(`${group} .collapse.show`)) setPanelOpen(other, false);
+    }
+    setPanelOpen(panel, open);
+}
+
+/** The element a data-bs-target attribute names, on the nearest element of this kind to the click. */
+function targetOf(event: Event, toggle: string): HTMLElement | null {
+    const selector = closestTo(event, `[data-bs-toggle="${toggle}"]`)?.dataset['bsTarget'];
+    return selector ? document.querySelector<HTMLElement>(selector) : null;
+}
+
+/** What a data-bs-dismiss button closes. */
+const DISMISS: Record<string, (button: HTMLElement) => void> = {
+    modal: button => button.closest('dialog')?.close(),
+    alert: button => button.closest('.alert')?.remove(),
+};
+
 document.addEventListener('click', event => {
     const menuToggle = closestTo(event, '[data-bs-toggle="dropdown"]');
     for (const toggle of document.querySelectorAll<HTMLElement>('[data-bs-toggle="dropdown"]')) {
@@ -49,43 +71,39 @@ document.addEventListener('click', event => {
 
     if (closestTo(event, 'a[href="#"]')) event.preventDefault();
 
-    const dialogTarget = closestTo(event, '[data-bs-toggle="modal"]')?.dataset['bsTarget'];
-    if (dialogTarget) openDialog(dialogTarget.slice(1));
+    const dialog = targetOf(event, 'modal');
+    if (dialog) openDialog(dialog.id);
 
-    const panelTarget = closestTo(event, '[data-bs-toggle="collapse"]')?.dataset['bsTarget'];
-    const panel = panelTarget ? document.querySelector<HTMLElement>(panelTarget) : null;
-    if (panel) {
-        const open = !panel.classList.contains('show');
-        const group = panel.dataset['bsParent'];
-        if (open && group) {
-            document.querySelectorAll<HTMLElement>(`${group} .collapse.show`).forEach(other => {
-                setPanelOpen(other, false);
-            });
-        }
-        setPanelOpen(panel, open);
-    }
+    const panel = targetOf(event, 'collapse');
+    if (panel) togglePanel(panel);
 
     const dismiss = closestTo(event, '[data-bs-dismiss]');
-    if (dismiss?.dataset['bsDismiss'] === 'modal') dismiss.closest('dialog')?.close();
-    if (dismiss?.dataset['bsDismiss'] === 'alert') dismiss.closest('.alert')?.remove();
+    if (dismiss) DISMISS[dismiss.dataset['bsDismiss'] ?? '']?.(dismiss);
 });
+
+/** Moves focus to the next or previous item of a menu, opening it. */
+function focusMenuItem(menu: HTMLElement, toggle: HTMLElement, step: number): void {
+    setMenuOpen(toggle, true);
+    // Items the IPv6 page hides cannot take focus, so leave them out
+    const items = [...menu.querySelectorAll<HTMLElement>('.dropdown-item')].filter(item => item.offsetParent !== null);
+    const next = items.findIndex(item => item === document.activeElement) + step;
+    items[Math.min(Math.max(next, 0), items.length - 1)]?.focus();
+}
+
+const MENU_STEPS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
 document.addEventListener('keydown', event => {
     const menu = closestTo(event, '.dropdown');
     const toggle = menu?.querySelector<HTMLElement>('[data-bs-toggle="dropdown"]');
     if (!menu || !toggle) return;
+    const step = Object.hasOwn(MENU_STEPS, event.key) ? MENU_STEPS[event.key] : undefined;
     if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
         setMenuOpen(toggle, false);
         toggle.focus();
         event.stopImmediatePropagation();
-    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    } else if (step !== undefined) {
         event.preventDefault();
-        setMenuOpen(toggle, true);
-        // Items the IPv6 page hides cannot take focus, so leave them out
-        const items = [...menu.querySelectorAll<HTMLElement>('.dropdown-item')].filter(item => item.offsetParent !== null);
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        const next = items.findIndex(item => item === document.activeElement) + step;
-        items[Math.min(Math.max(next, 0), items.length - 1)]?.focus();
+        focusMenuItem(menu, toggle, step);
     }
 });
 
