@@ -74,3 +74,17 @@ export function cidrParts(cidr: string): [address: string, prefix: number] {
 export function toCidr(network: string, prefix: number): Cidr {
     return `${network}/${prefix}`;
 }
+
+/** Family.contains, for a family that reads addresses as T and finds the last address of a block. */
+export function containsWith<T extends number | bigint>(
+    read: (address: string) => T,
+    lastAddress: (network: T, prefix: number) => T,
+): Family['contains'] {
+    return (outer, inner) => {
+        const [outerAddress, outerPrefix] = cidrParts(outer);
+        const [innerAddress, innerPrefix] = cidrParts(inner);
+        const start = read(outerAddress);
+        const target = read(innerAddress);
+        return outerPrefix <= innerPrefix && target >= start && target <= lastAddress(start, outerPrefix);
+    };
+}

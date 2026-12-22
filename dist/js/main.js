@@ -1,10 +1,10 @@
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=78696d4f59ad';
-import { isVlanId, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=78696d4f59ad';
-import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=78696d4f59ad';
-import { cidrParts, toCidr } from './net/family.js?v=78696d4f59ad';
-import { app, family } from './state.js?v=78696d4f59ad';
-import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=78696d4f59ad';
-import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=78696d4f59ad';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation } from './allocate.js?v=2fd4c733aa2c';
+import { isVlanId, isRecord, baseNetworkOf, exportDesign, findParent, fitsSmallestPrefix, hasChildren, isSortedTree, joinSubnet, parseDesign, rebaseTree, removeColors, setProperty, sortTree, splitSubnet, } from './design.js?v=2fd4c733aa2c';
+import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js?v=2fd4c733aa2c';
+import { cidrParts, toCidr } from './net/family.js?v=2fd4c733aa2c';
+import { app, family } from './state.js?v=2fd4c733aa2c';
+import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js?v=2fd4c733aa2c';
+import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js?v=2fd4c733aa2c';
 const FEEDBACK_DURATION_MS = 1000;
 const FAMILY_NAME = family.id === 'ipv4' ? 'IPv4' : 'IPv6';
 const networkInput = inputById('network');
@@ -103,10 +103,7 @@ for (const mode of family.modes) {
     });
 }
 networkInput.addEventListener('paste', event => {
-    const pasted = (event.clipboardData?.getData('text') ?? '').trim();
-    if (!pasted.includes('/'))
-        return;
-    const [network = '', size = ''] = pasted.split('/', 2).map(part => part.trim());
+    const [network = '', size = ''] = (event.clipboardData?.getData('text') ?? '').split('/', 2).map(part => part.trim());
     if (!network || !size)
         return;
     networkInput.value = network;
@@ -266,70 +263,78 @@ onMatching(calcBody, 'focusout', 'td.note input', input => {
     setSubnetProperty(subnetOf(input), 'note', input.value);
     updateBrowserHistory();
 });
+const FIELD_MOVES = new Map([
+    ['ArrowUp note', 'previousElementSibling'],
+    ['ArrowUp row_vlan', 'previousElementSibling'],
+    ['ArrowDown note', 'nextElementSibling'],
+    ['ArrowDown row_vlan', 'nextElementSibling'],
+    ['Tab note', 'nextElementSibling'],
+]);
 onMatching(calcBody, 'keydown', '.note input, .row_vlan input', (input, event) => {
-    const column = input.closest('td')?.classList.contains('row_vlan') ? '.row_vlan input' : '.note input';
-    const moves = event.key === 'ArrowUp' || event.key === 'ArrowDown' || (event.key === 'Tab' && column === '.note input');
-    if (!moves)
+    const cell = input.closest('td');
+    const column = cell.classList.contains('row_vlan') ? 'row_vlan' : 'note';
+    const towards = FIELD_MOVES.get(`${event.key} ${column}`);
+    if (towards === undefined)
         return;
     event.preventDefault();
-    const row = input.closest('tr');
-    const next = event.key === 'ArrowUp' ? row?.previousElementSibling : row?.nextElementSibling;
-    const nextInput = next?.querySelector(column);
-    if (nextInput) {
-        nextInput.focus();
-        nextInput.select();
-    }
+    const nextInput = cell.parentElement[towards]?.querySelector(`.${column} input`);
+    nextInput?.focus();
+    nextInput?.select();
 });
 onMatching(document, 'click', '#calcbody tr', row => {
     app.focusedRow = row;
 });
-document.addEventListener('keydown', event => {
-    if (closestTo(event, 'input, textarea, select'))
-        return;
-    if (document.querySelector('dialog[open]'))
-        return;
-    if (app.focusedRow && !document.body.contains(app.focusedRow))
-        app.focusedRow = null;
-    switch (event.key?.toLowerCase()) {
-        case 'enter': {
+const SHORTCUTS = new Map([
+    [
+        'enter',
+        () => {
             const splitCell = app.focusedRow?.querySelector('td.split[data-mutate-verb="split"]');
-            if (splitCell) {
-                splitCell.click();
-                event.preventDefault();
-            }
-            break;
-        }
-        case 'escape': {
+            splitCell?.click();
+            return Boolean(splitCell);
+        },
+    ],
+    [
+        'escape',
+        () => {
             const joinCell = [
                 ...(app.focusedRow?.querySelectorAll('td.join[data-mutate-verb="join"]:not(.carried)') ?? []),
             ].at(-1);
             const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
-            if (subnet !== undefined) {
-                join(subnet);
-                renderTable();
-                updateBrowserHistory();
-                event.preventDefault();
-            }
-            break;
-        }
-        case 'c': {
-            if (!event.ctrlKey && !event.metaKey) {
-                byId('copyTable').click();
-                event.preventDefault();
-            }
-            break;
-        }
-    }
+            if (subnet === undefined)
+                return false;
+            join(subnet);
+            renderTable();
+            updateBrowserHistory();
+            return true;
+        },
+    ],
+    [
+        'c',
+        event => {
+            if (event.ctrlKey || event.metaKey)
+                return false;
+            byId('copyTable').click();
+            return true;
+        },
+    ],
+]);
+document.addEventListener('keydown', event => {
+    if (closestTo(event, 'input, textarea, select') || document.querySelector('dialog[open]'))
+        return;
+    if (!app.focusedRow?.isConnected)
+        app.focusedRow = null;
+    const shortcut = SHORTCUTS.get(event.key?.toLowerCase() ?? '');
+    if (shortcut?.(event))
+        event.preventDefault();
 });
 let pickedColour = null;
 let colourTarget = null;
 function rgba2hex(rgba) {
-    const channels = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+\.{0,1}\d*))?\)$/.exec(rgba);
-    if (channels === null)
+    if (!rgba.startsWith('rgb'))
         return '';
-    const [, red = '0', green = '0', blue = '0', alpha] = channels;
-    const hex = (value) => value.toString(16).padStart(2, '0');
-    return `#${hex(Number(red))}${hex(Number(green))}${hex(Number(blue))}${alpha === undefined ? '' : hex(Math.round(parseFloat(alpha) * 255))}`;
+    const [red = 0, green = 0, blue = 0, alpha] = (rgba.match(/[\d.]+/g) ?? []).map(Number);
+    const hex = (value) => Math.round(value).toString(16).padStart(2, '0');
+    return `#${hex(red)}${hex(green)}${hex(blue)}${alpha === undefined ? '' : hex(alpha * 255)}`;
 }
 const swatches = () => document.querySelectorAll('[id^="palette_picker_"]');
 const swatchColour = (swatch) => rgba2hex(getComputedStyle(swatch).backgroundColor);
@@ -351,7 +356,7 @@ function setColourTarget(row) {
 }
 function showColouring() {
     const open = !byId('color_palette').classList.contains('d-none');
-    if (colourTarget && !colourTarget.isConnected)
+    if (!colourTarget?.isConnected)
         setColourTarget(null);
     const subnet = rowSubnet(colourTarget);
     for (const swatch of swatches()) {
@@ -360,18 +365,15 @@ function showColouring() {
     document.body.classList.toggle('choosing-colour', open);
     const hint = byId('colour_hint');
     hint.classList.toggle('d-none', !open);
-    if (pickedColour !== null && subnet) {
-        hint.textContent = `${subnet} is now ${colourName(pickedColour)}. Pick another colour, or click other rows to colour them too.`;
-    }
-    else if (pickedColour !== null) {
-        hint.textContent = `${colourName(pickedColour)} picked. Click a row to colour it.`;
-    }
-    else if (subnet) {
-        hint.textContent = `Pick a colour for ${subnet}, or click a different row.`;
-    }
-    else {
-        hint.textContent = 'Pick a colour, then click a row.';
-    }
+    hint.textContent = colouringHint(pickedColour, subnet);
+}
+function colouringHint(colour, subnet) {
+    if (colour === null)
+        return subnet ? `Pick a colour for ${subnet}, or click a different row.` : 'Pick a colour, then click a row.';
+    const name = colourName(colour);
+    return subnet
+        ? `${subnet} is now ${name}. Pick another colour, or click other rows to colour them too.`
+        : `${name} picked. Click a row to colour it.`;
 }
 function nameSwatches() {
     for (const swatch of swatches()) {
@@ -585,13 +587,13 @@ function mirrorError(value) {
 }
 mirrorInput.addEventListener('input', () => {
     const value = mirrorInput.value.trim();
-    const isEmpty = value === '';
     const error = mirrorError(value);
-    const invalid = !isEmpty && error !== '';
-    mirrorInput.classList.toggle('is-valid', !isEmpty && !error);
+    const invalid = value !== '' && error !== '';
+    const usable = value !== '' && error === '';
+    mirrorInput.classList.toggle('is-valid', usable);
     mirrorInput.classList.toggle('is-invalid', invalid);
-    byId('copySourceAndMirror', HTMLButtonElement).disabled = isEmpty || error !== '';
-    byId('confirmMirror', HTMLButtonElement).disabled = isEmpty || error !== '';
+    byId('copySourceAndMirror', HTMLButtonElement).disabled = !usable;
+    byId('confirmMirror', HTMLButtonElement).disabled = !usable;
     const hint = byId('mirrorSizeHint');
     hint.classList.toggle('text-danger', invalid);
     hint.classList.toggle('text-muted', !invalid);
@@ -599,18 +601,9 @@ mirrorInput.addEventListener('input', () => {
 });
 function checkedMirrorBase() {
     const mirrorBase = mirrorInput.value.trim();
-    if (!mirrorBase) {
-        alert('Please enter a mirror network base address');
-        return null;
-    }
-    if (!family.isAddress(mirrorBase)) {
-        alert(family.id === 'ipv4'
-            ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)'
-            : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)');
-        return null;
-    }
-    if (mirrorError(mirrorBase) !== '') {
-        alert(`Mirror network must be aligned to /${typedPrefix()} boundary`);
+    const error = mirrorBase === '' ? 'Please enter a mirror network base address' : mirrorError(mirrorBase);
+    if (error !== '') {
+        alert(error);
         return null;
     }
     return family.canonical(mirrorBase);
@@ -703,7 +696,7 @@ function importDesign(value) {
     switchMode(app.mode);
 }
 function isOtherFamilyDesign(value) {
-    const base = typeof value === 'object' && value !== null && 'base_network' in value ? value.base_network : undefined;
+    const base = isRecord(value) ? value['base_network'] : undefined;
     return typeof base === 'string' && base.includes(':') !== (family.id === 'ipv6');
 }
 byId('importBtn').addEventListener('click', () => {
@@ -715,8 +708,9 @@ byId('importBtn').addEventListener('click', () => {
     catch (error) {
         console.error('Import failed:', error);
         const reason = error instanceof Error && !(error instanceof SyntaxError) ? `<div class="pt-2">${escapeHtml(error.message)}.</div>` : '';
+        const other = family.id === 'ipv4' ? 'IPv6' : 'IPv4';
         showWarning(isOtherFamilyDesign(value)
-            ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
+            ? `<div>That is an ${other} design. Switch to the ${other} calculator at the top of the page and import it there.</div>`
             : `<div>That is not a design exported from this calculator, so nothing was imported.</div>${reason}`);
     }
 });
@@ -744,24 +738,26 @@ window.addEventListener('pagehide', () => {
     window.history.replaceState(design, '');
     writtenState = JSON.stringify(design);
 });
+function restoreDesign() {
+    const [navigation] = performance.getEntriesByType('navigation');
+    if (navigation?.type !== 'back_forward' || !window.history.state)
+        return false;
+    try {
+        importDesign(window.history.state);
+        return true;
+    }
+    catch (error) {
+        console.error('Could not restore the design:', error);
+        return false;
+    }
+}
 document.addEventListener('DOMContentLoaded', () => {
     const isShareLink = new URLSearchParams(window.location.search).has('c');
     if (!family.isAddress(networkInput.value) || !family.isPrefix(sizeInput.value)) {
         networkInput.value = networkInput.defaultValue;
         sizeInput.value = sizeInput.defaultValue;
     }
-    const [navigation] = performance.getEntriesByType('navigation');
-    let restored = false;
-    if (navigation?.type === 'back_forward' && window.history.state) {
-        try {
-            importDesign(window.history.state);
-            restored = true;
-        }
-        catch (error) {
-            console.error('Could not restore the design:', error);
-        }
-    }
-    if (!restored) {
+    if (!restoreDesign()) {
         reset();
         window.history.replaceState(currentDesign(), '', window.location.pathname);
     }
@@ -773,20 +769,12 @@ document.addEventListener('DOMContentLoaded', () => {
 const requestsArea = byId('subnetRequests', HTMLTextAreaElement);
 const allocationResults = byId('allocation_results');
 const alertBox = (kind, html) => `<div class="alert alert-${kind}">${html}</div>`;
-const alertList = (kind, heading, items) => alertBox(kind, `${heading}<ul class="mb-0">${items.map(item => `<li>${item}</li>`).join('')}</ul>`);
+const alertList = (kind, heading, items) => items.length === 0 ? '' : alertBox(kind, `${heading}<ul class="mb-0">${items.map(item => `<li>${item}</li>`).join('')}</ul>`);
 function moveLine(step) {
     const start = requestsArea.selectionStart;
     const text = requestsArea.value;
     const lines = text.split('\n');
-    let current = 0;
-    let charCount = 0;
-    for (const [index, line] of lines.entries()) {
-        if (charCount + line.length >= start) {
-            current = index;
-            break;
-        }
-        charCount += line.length + 1;
-    }
+    const current = text.slice(0, start).split('\n').length - 1;
     const line = lines[current];
     const neighbour = lines[current + step];
     if (line === undefined || neighbour === undefined)
@@ -801,25 +789,43 @@ function moveLine(step) {
 }
 byId('moveLineUp').addEventListener('click', () => moveLine(-1));
 byId('moveLineDown').addEventListener('click', () => moveLine(1));
-byId('btn_auto_allocate').addEventListener('click', () => {
-    const typedNetwork = networkInput.value;
+function readAllocationRequest() {
     const padding = parseSubnetSize(inputById('reserveSpace').value);
     const alignTo = parseSubnetSize(inputById('futureSubnetSize').value);
-    if (padding === 'invalid') {
-        allocationResults.innerHTML = alertBox('danger', 'Invalid padding size. Use empty, 0, /0, or /9 through /32');
-        return;
-    }
-    if (alignTo === 'invalid') {
-        allocationResults.innerHTML = alertBox('danger', 'Invalid alignment size. Use empty, 0, /0, or /9 through /32');
-        return;
-    }
+    if (padding === 'invalid')
+        return alertBox('danger', 'Invalid padding size. Use empty, 0, /0, or /9 through /32');
+    if (alignTo === 'invalid')
+        return alertBox('danger', 'Invalid alignment size. Use empty, 0, /0, or /9 through /32');
     const parsed = parseSubnetRequests(requestsArea.value, byId('sortOrder', HTMLSelectElement).value);
-    if (!parsed.ok) {
-        allocationResults.innerHTML = alertList('danger', '<strong>Subnet Requirements Errors:</strong>', parsed.errors.map(escapeHtml));
-        return;
+    if (!parsed.ok)
+        return alertList('danger', '<strong>Subnet Requirements Errors:</strong>', parsed.errors.map(escapeHtml));
+    if (parsed.requests.length === 0)
+        return alertBox('warning', 'Please enter subnet requirements');
+    return { padding, alignTo, requests: parsed.requests };
+}
+function splitDownTo(alloc, basePrefix, state) {
+    let holder = app.tree;
+    for (let prefix = basePrefix; prefix < alloc.size; prefix++) {
+        const cidr = toCidr(family.networkOf(alloc.network, prefix), prefix);
+        const node = holder[cidr];
+        if (node === undefined)
+            return undefined;
+        if (!hasChildren(node)) {
+            if (!state.splitting)
+                return undefined;
+            state.splitting = splitIn(holder, cidr);
+            if (!state.splitting)
+                return undefined;
+        }
+        holder = node;
     }
-    if (parsed.requests.length === 0) {
-        allocationResults.innerHTML = alertBox('warning', 'Please enter subnet requirements');
+    return holder[alloc.cidr] === undefined ? undefined : holder;
+}
+byId('btn_auto_allocate').addEventListener('click', () => {
+    const typedNetwork = networkInput.value;
+    const request = readAllocationRequest();
+    if (typeof request === 'string') {
+        allocationResults.innerHTML = request;
         return;
     }
     if (!validateForm()) {
@@ -832,46 +838,20 @@ byId('btn_auto_allocate').addEventListener('click', () => {
     try {
         const basePrefix = typedPrefix();
         const base = toCidr(family.networkOf(typedNetwork, basePrefix), basePrefix);
-        const { allocations, errors } = planAllocation(base, parsed.requests, {
-            padding,
-            alignTo,
-        });
+        const { allocations, errors } = planAllocation(base, request.requests, request);
         let html = '';
         if (allocations.length > 0) {
             html += alertList('success', '<h6>Allocated Subnets:</h6>', allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`));
-            const holders = [];
-            let splitting = true;
-            for (const [index, alloc] of allocations.entries()) {
-                let holder = app.tree;
-                for (let prefix = basePrefix; prefix <= alloc.size; prefix++) {
-                    const cidr = prefix === alloc.size ? alloc.cidr : toCidr(family.networkOf(alloc.network, prefix), prefix);
-                    const node = holder[cidr];
-                    if (node === undefined)
-                        break;
-                    if (prefix === alloc.size) {
-                        holders[index] = holder;
-                        break;
-                    }
-                    if (!hasChildren(node)) {
-                        if (!splitting)
-                            break;
-                        if (!splitIn(holder, cidr)) {
-                            splitting = false;
-                            break;
-                        }
-                    }
-                    holder = node;
-                }
-            }
-            for (const [index, alloc] of allocations.entries()) {
+            const state = { splitting: true };
+            const holders = allocations.map(alloc => splitDownTo(alloc, basePrefix, state));
+            allocations.forEach((alloc, index) => {
                 const holder = holders[index];
                 if (holder !== undefined)
                     setProperty(holder, alloc.cidr, 'note', alloc.name);
-            }
+            });
             renderTable();
         }
-        if (errors.length > 0)
-            html += alertList('danger', '<h6>Errors:</h6>', errors.map(escapeHtml));
+        html += alertList('danger', '<h6>Errors:</h6>', errors.map(escapeHtml));
         allocationResults.innerHTML = html;
         updateBrowserHistory();
     }
@@ -882,17 +862,12 @@ byId('btn_auto_allocate').addEventListener('click', () => {
 });
 byId('btn_validate_alignment').addEventListener('click', () => {
     const analysis = analyzeNetwork(app.tree, app.basePrefix);
-    let html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">' +
+    const html = alertBox('info', '<h6>Network Analysis:</h6><ul class="mb-0">' +
         `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>` +
         `<li><strong>Total Allocated:</strong> ${analysis.totalAllocated} addresses (${analysis.utilizationPercent}%)</li>` +
         `<li><strong>Total Available:</strong> ${analysis.totalAvailable} addresses</li>` +
         '</ul>');
-    if (analysis.issues.length === 0 && analysis.warnings.length === 0) {
-        html += alertBox('success', 'All subnets are properly aligned with no gaps!');
-    }
-    if (analysis.issues.length > 0)
-        html += alertList('danger', '<h6>Issues Found:</h6>', analysis.issues.map(escapeHtml));
-    if (analysis.warnings.length > 0)
-        html += alertList('warning', '<h6>Gaps Detected:</h6>', analysis.warnings.map(escapeHtml));
-    allocationResults.innerHTML = html;
+    const problems = alertList('danger', '<h6>Issues Found:</h6>', analysis.issues.map(escapeHtml)) +
+        alertList('warning', '<h6>Gaps Detected:</h6>', analysis.warnings.map(escapeHtml));
+    allocationResults.innerHTML = html + (problems || alertBox('success', 'All subnets are properly aligned with no gaps!'));
 });

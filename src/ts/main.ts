@@ -1,8 +1,9 @@
 // The page: reads the form, changes the design and keeps the table, history and dialogs in step with it.
 
-import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation, type SortOrder } from './allocate.js';
+import { analyzeNetwork, parseSubnetRequests, parseSubnetSize, planAllocation, type SortOrder, type SubnetRequest } from './allocate.js';
 import {
     isVlanId,
+    isRecord,
     baseNetworkOf,
     exportDesign,
     findParent,
@@ -22,6 +23,7 @@ import {
 } from './design.js';
 import { byId, closestTo, escapeHtml, inputById, onMatching } from './dom.js';
 import { cidrParts, toCidr, type Cidr, type OperatingMode, type SubnetFacts } from './net/family.js';
+import type { Allocation } from './net/ipv4.js';
 import { app, family } from './state.js';
 import { colourName, factsFor, forgetRow, lastJoin, listRows, renderTable } from './table.js';
 import { closeDialog, hideTooltip, openDialog, showTooltip } from './ui.js';
@@ -158,9 +160,8 @@ for (const mode of family.modes) {
 // --- The network form ----------------------------------------------------------------------------------
 
 networkInput.addEventListener('paste', event => {
-    const pasted = (event.clipboardData?.getData('text') ?? '').trim();
-    if (!pasted.includes('/')) return;
-    const [network = '', size = ''] = pasted.split('/', 2).map(part => part.trim());
+    // Text without a slash has no size, and is pasted as it is
+    const [network = '', size = ''] = (event.clipboardData?.getData('text') ?? '').split('/', 2).map(part => part.trim());
     if (!network || !size) return;
     networkInput.value = network;
     sizeInput.value = size;
@@ -349,18 +350,24 @@ onMatching<'focusout', HTMLInputElement>(calcBody, 'focusout', 'td.note input', 
 });
 
 // Arrow keys and Tab move between notes, one row at a time. The arrow keys do the same for VLANs.
+/** The keys that move between fields in a column, and which way. Tab moves between notes only. */
+const FIELD_MOVES = new Map<string, 'previousElementSibling' | 'nextElementSibling'>([
+    ['ArrowUp note', 'previousElementSibling'],
+    ['ArrowUp row_vlan', 'previousElementSibling'],
+    ['ArrowDown note', 'nextElementSibling'],
+    ['ArrowDown row_vlan', 'nextElementSibling'],
+    ['Tab note', 'nextElementSibling'],
+]);
+
 onMatching<'keydown', HTMLInputElement>(calcBody, 'keydown', '.note input, .row_vlan input', (input, event) => {
-    const column = input.closest('td')?.classList.contains('row_vlan') ? '.row_vlan input' : '.note input';
-    const moves = event.key === 'ArrowUp' || event.key === 'ArrowDown' || (event.key === 'Tab' && column === '.note input');
-    if (!moves) return;
+    const cell = input.closest('td') as HTMLTableCellElement;
+    const column = cell.classList.contains('row_vlan') ? 'row_vlan' : 'note';
+    const towards = FIELD_MOVES.get(`${event.key} ${column}`);
+    if (towards === undefined) return;
     event.preventDefault();
-    const row = input.closest('tr');
-    const next = event.key === 'ArrowUp' ? row?.previousElementSibling : row?.nextElementSibling;
-    const nextInput = next?.querySelector<HTMLInputElement>(column);
-    if (nextInput) {
-        nextInput.focus();
-        nextInput.select(); // ready to be replaced
-    }
+    const nextInput = (cell.parentElement as HTMLTableRowElement)[towards]?.querySelector<HTMLInputElement>(`.${column} input`);
+    nextInput?.focus();
+    nextInput?.select(); // ready to be replaced
 });
 
 // --- Keyboard shortcuts --------------------------------------------------------------------------------
@@ -369,44 +376,48 @@ onMatching<'click', HTMLTableRowElement>(document, 'click', '#calcbody tr', row 
     app.focusedRow = row;
 });
 
-document.addEventListener('keydown', event => {
-    if (closestTo(event, 'input, textarea, select')) return;
-    if (document.querySelector('dialog[open]')) return;
-    if (app.focusedRow && !document.body.contains(app.focusedRow)) app.focusedRow = null;
-
-    // Browsers send keydown with no key when they fill a form in, whatever the type says
-    switch ((event.key as string | undefined)?.toLowerCase()) {
-        case 'enter': {
+/** Each shortcut returns true when it did something, so that the browser does not act on the key as well. */
+const SHORTCUTS = new Map<string, (event: KeyboardEvent) => boolean>([
+    [
+        'enter',
+        () => {
             const splitCell = app.focusedRow?.querySelector<HTMLElement>('td.split[data-mutate-verb="split"]');
-            if (splitCell) {
-                splitCell.click();
-                event.preventDefault();
-            }
-            break;
-        }
-        case 'escape': {
+            splitCell?.click();
+            return Boolean(splitCell);
+        },
+    ],
+    [
+        'escape',
+        () => {
             // The outermost join that starts on the focused row, or failing that the last one in the table.
             // Not every row is drawn in a large table, so the last one comes from the design.
             const joinCell = [
                 ...(app.focusedRow?.querySelectorAll<HTMLElement>('td.join[data-mutate-verb="join"]:not(.carried)') ?? []),
             ].at(-1);
             const subnet = joinCell ? subnetOf(joinCell) : lastJoin();
-            if (subnet !== undefined) {
-                join(subnet);
-                renderTable();
-                updateBrowserHistory();
-                event.preventDefault();
-            }
-            break;
-        }
-        case 'c': {
-            if (!event.ctrlKey && !event.metaKey) {
-                byId('copyTable').click();
-                event.preventDefault();
-            }
-            break;
-        }
-    }
+            if (subnet === undefined) return false;
+            join(subnet);
+            renderTable();
+            updateBrowserHistory();
+            return true;
+        },
+    ],
+    [
+        'c',
+        event => {
+            if (event.ctrlKey || event.metaKey) return false;
+            byId('copyTable').click();
+            return true;
+        },
+    ],
+]);
+
+document.addEventListener('keydown', event => {
+    if (closestTo(event, 'input, textarea, select') || document.querySelector('dialog[open]')) return;
+    if (!app.focusedRow?.isConnected) app.focusedRow = null;
+    // Browsers send keydown with no key when they fill a form in, whatever the type says
+    const shortcut = SHORTCUTS.get((event.key as string | undefined)?.toLowerCase() ?? '');
+    if (shortcut?.(event)) event.preventDefault();
 });
 
 // --- Colours ---------------------------------------------------------------------------------------------
@@ -419,11 +430,10 @@ let colourTarget: HTMLTableRowElement | null = null;
 
 /** Browsers report a computed colour as rgb() or rgba(). Exports store hex. */
 function rgba2hex(rgba: string): string {
-    const channels = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+\.{0,1}\d*))?\)$/.exec(rgba);
-    if (channels === null) return '';
-    const [, red = '0', green = '0', blue = '0', alpha] = channels;
-    const hex = (value: number): string => value.toString(16).padStart(2, '0');
-    return `#${hex(Number(red))}${hex(Number(green))}${hex(Number(blue))}${alpha === undefined ? '' : hex(Math.round(parseFloat(alpha) * 255))}`;
+    if (!rgba.startsWith('rgb')) return '';
+    const [red = 0, green = 0, blue = 0, alpha] = (rgba.match(/[\d.]+/g) ?? []).map(Number);
+    const hex = (value: number): string => Math.round(value).toString(16).padStart(2, '0');
+    return `#${hex(red)}${hex(green)}${hex(blue)}${alpha === undefined ? '' : hex(alpha * 255)}`;
 }
 
 const swatches = (): NodeListOf<HTMLElement> => document.querySelectorAll<HTMLElement>('[id^="palette_picker_"]');
@@ -451,7 +461,7 @@ function setColourTarget(row: HTMLTableRowElement | null): void {
 /** Shows which swatch is picked, which row it applies to and what to do next. */
 function showColouring(): void {
     const open = !byId('color_palette').classList.contains('d-none');
-    if (colourTarget && !colourTarget.isConnected) setColourTarget(null);
+    if (!colourTarget?.isConnected) setColourTarget(null);
     const subnet = rowSubnet(colourTarget);
 
     for (const swatch of swatches()) {
@@ -461,15 +471,15 @@ function showColouring(): void {
 
     const hint = byId('colour_hint');
     hint.classList.toggle('d-none', !open);
-    if (pickedColour !== null && subnet) {
-        hint.textContent = `${subnet} is now ${colourName(pickedColour)}. Pick another colour, or click other rows to colour them too.`;
-    } else if (pickedColour !== null) {
-        hint.textContent = `${colourName(pickedColour)} picked. Click a row to colour it.`;
-    } else if (subnet) {
-        hint.textContent = `Pick a colour for ${subnet}, or click a different row.`;
-    } else {
-        hint.textContent = 'Pick a colour, then click a row.';
-    }
+    hint.textContent = colouringHint(pickedColour, subnet);
+}
+
+function colouringHint(colour: string | null, subnet: Cidr | undefined): string {
+    if (colour === null) return subnet ? `Pick a colour for ${subnet}, or click a different row.` : 'Pick a colour, then click a row.';
+    const name = colourName(colour);
+    return subnet
+        ? `${subnet} is now ${name}. Pick another colour, or click other rows to colour them too.`
+        : `${name} picked. Click a row to colour it.`;
 }
 
 /** The themes use different shades, so a picked swatch changes colour with the theme. */
@@ -733,13 +743,14 @@ function mirrorError(value: string): string {
 
 mirrorInput.addEventListener('input', () => {
     const value = mirrorInput.value.trim();
-    const isEmpty = value === '';
     const error = mirrorError(value);
-    const invalid = !isEmpty && error !== '';
-    mirrorInput.classList.toggle('is-valid', !isEmpty && !error);
+    // Nothing typed is neither right nor wrong, but there is nothing to use either
+    const invalid = value !== '' && error !== '';
+    const usable = value !== '' && error === '';
+    mirrorInput.classList.toggle('is-valid', usable);
     mirrorInput.classList.toggle('is-invalid', invalid);
-    byId('copySourceAndMirror', HTMLButtonElement).disabled = isEmpty || error !== '';
-    byId('confirmMirror', HTMLButtonElement).disabled = isEmpty || error !== '';
+    byId('copySourceAndMirror', HTMLButtonElement).disabled = !usable;
+    byId('confirmMirror', HTMLButtonElement).disabled = !usable;
     const hint = byId('mirrorSizeHint');
     hint.classList.toggle('text-danger', invalid);
     hint.classList.toggle('text-muted', !invalid);
@@ -749,20 +760,9 @@ mirrorInput.addEventListener('input', () => {
 /** The typed mirror network, or null after telling the user why it cannot be used. */
 function checkedMirrorBase(): string | null {
     const mirrorBase = mirrorInput.value.trim();
-    if (!mirrorBase) {
-        alert('Please enter a mirror network base address');
-        return null;
-    }
-    if (!family.isAddress(mirrorBase)) {
-        alert(
-            family.id === 'ipv4'
-                ? 'Please enter a valid IPv4 address (e.g., 10.200.0.0)'
-                : 'Please enter a valid IPv6 address (e.g., 2001:db8:1::)',
-        );
-        return null;
-    }
-    if (mirrorError(mirrorBase) !== '') {
-        alert(`Mirror network must be aligned to /${typedPrefix()} boundary`);
+    const error = mirrorBase === '' ? 'Please enter a mirror network base address' : mirrorError(mirrorBase);
+    if (error !== '') {
+        alert(error);
         return null;
     }
     return family.canonical(mirrorBase);
@@ -879,7 +879,7 @@ function importDesign(value: unknown): void {
 
 /** True for a design made on the other family's page, which this page cannot show. */
 function isOtherFamilyDesign(value: unknown): boolean {
-    const base = typeof value === 'object' && value !== null && 'base_network' in value ? value.base_network : undefined;
+    const base = isRecord(value) ? value['base_network'] : undefined;
     return typeof base === 'string' && base.includes(':') !== (family.id === 'ipv6');
 }
 
@@ -893,9 +893,10 @@ byId('importBtn').addEventListener('click', () => {
         // Text that is not JSON has no reason worth showing. A design that was read and refused does.
         const reason =
             error instanceof Error && !(error instanceof SyntaxError) ? `<div class="pt-2">${escapeHtml(error.message)}.</div>` : '';
+        const other = family.id === 'ipv4' ? 'IPv6' : 'IPv4';
         showWarning(
             isOtherFamilyDesign(value)
-                ? `<div>That is an ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} design. Switch to the ${family.id === 'ipv4' ? 'IPv6' : 'IPv4'} calculator at the top of the page and import it there.</div>`
+                ? `<div>That is an ${other} design. Switch to the ${other} calculator at the top of the page and import it there.</div>`
                 : `<div>That is not a design exported from this calculator, so nothing was imported.</div>${reason}`,
         );
     }
@@ -927,6 +928,19 @@ window.addEventListener('pagehide', () => {
     writtenState = JSON.stringify(design);
 });
 
+/** Back from another page, such as the CIDR page, returns to the design that was left. A reload starts again. */
+function restoreDesign(): boolean {
+    const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    if (navigation?.type !== 'back_forward' || !window.history.state) return false;
+    try {
+        importDesign(window.history.state);
+        return true;
+    } catch (error) {
+        console.error('Could not restore the design:', error);
+        return false;
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const isShareLink = new URLSearchParams(window.location.search).has('c');
     // A reload can bring back text that was typed but never checked. Start from the page's own values instead.
@@ -934,18 +948,7 @@ document.addEventListener('DOMContentLoaded', () => {
         networkInput.value = networkInput.defaultValue;
         sizeInput.value = sizeInput.defaultValue;
     }
-    // Back from another page, such as the CIDR page, returns to the design that was left. A reload starts again.
-    const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-    let restored = false;
-    if (navigation?.type === 'back_forward' && window.history.state) {
-        try {
-            importDesign(window.history.state);
-            restored = true;
-        } catch (error) {
-            console.error('Could not restore the design:', error);
-        }
-    }
-    if (!restored) {
+    if (!restoreDesign()) {
         reset();
         window.history.replaceState(currentDesign(), '', window.location.pathname);
     }
@@ -963,24 +966,17 @@ const requestsArea = byId('subnetRequests', HTMLTextAreaElement);
 const allocationResults = byId('allocation_results');
 
 const alertBox = (kind: string, html: string): string => `<div class="alert alert-${kind}">${html}</div>`;
+/** A list in an alert, or nothing when there are no items. */
 const alertList = (kind: string, heading: string, items: readonly string[]): string =>
-    alertBox(kind, `${heading}<ul class="mb-0">${items.map(item => `<li>${item}</li>`).join('')}</ul>`);
+    items.length === 0 ? '' : alertBox(kind, `${heading}<ul class="mb-0">${items.map(item => `<li>${item}</li>`).join('')}</ul>`);
 
 /** Swaps the line holding the cursor with its neighbour and keeps the cursor on it. */
 function moveLine(step: -1 | 1): void {
     const start = requestsArea.selectionStart;
     const text = requestsArea.value;
     const lines = text.split('\n');
-
-    let current = 0;
-    let charCount = 0;
-    for (const [index, line] of lines.entries()) {
-        if (charCount + line.length >= start) {
-            current = index;
-            break;
-        }
-        charCount += line.length + 1; // +1 for the newline
-    }
+    // The cursor is on the line after the last newline before it
+    const current = text.slice(0, start).split('\n').length - 1;
 
     const line = lines[current];
     const neighbour = lines[current + step];
@@ -998,26 +994,45 @@ function moveLine(step: -1 | 1): void {
 byId('moveLineUp').addEventListener('click', () => moveLine(-1));
 byId('moveLineDown').addEventListener('click', () => moveLine(1));
 
-byId('btn_auto_allocate').addEventListener('click', () => {
-    const typedNetwork = networkInput.value;
+/** The allocation's settings, or the alert that says what is wrong with them. */
+function readAllocationRequest(): { padding: number | null; alignTo: number | null; requests: SubnetRequest[] } | string {
     const padding = parseSubnetSize(inputById('reserveSpace').value);
     const alignTo = parseSubnetSize(inputById('futureSubnetSize').value);
-    if (padding === 'invalid') {
-        allocationResults.innerHTML = alertBox('danger', 'Invalid padding size. Use empty, 0, /0, or /9 through /32');
-        return;
-    }
-    if (alignTo === 'invalid') {
-        allocationResults.innerHTML = alertBox('danger', 'Invalid alignment size. Use empty, 0, /0, or /9 through /32');
-        return;
-    }
-
+    if (padding === 'invalid') return alertBox('danger', 'Invalid padding size. Use empty, 0, /0, or /9 through /32');
+    if (alignTo === 'invalid') return alertBox('danger', 'Invalid alignment size. Use empty, 0, /0, or /9 through /32');
     const parsed = parseSubnetRequests(requestsArea.value, byId('sortOrder', HTMLSelectElement).value as SortOrder);
-    if (!parsed.ok) {
-        allocationResults.innerHTML = alertList('danger', '<strong>Subnet Requirements Errors:</strong>', parsed.errors.map(escapeHtml));
-        return;
+    if (!parsed.ok) return alertList('danger', '<strong>Subnet Requirements Errors:</strong>', parsed.errors.map(escapeHtml));
+    if (parsed.requests.length === 0) return alertBox('warning', 'Please enter subnet requirements');
+    return { padding, alignTo, requests: parsed.requests };
+}
+
+/**
+ * Splits down from the base network to one allocation, starting from the place the last one reached instead of
+ * searching from the root. Returns the object that holds the allocation's subnet, or undefined when it cannot be
+ * reached: then `splitting` is false once the cloud mode's minimum size has been reached and its warning shown.
+ */
+function splitDownTo(alloc: Allocation, basePrefix: number, state: { splitting: boolean }): SubnetTree | undefined {
+    let holder: SubnetTree = app.tree;
+    for (let prefix = basePrefix; prefix < alloc.size; prefix++) {
+        const cidr = toCidr(family.networkOf(alloc.network, prefix), prefix);
+        const node = holder[cidr];
+        if (node === undefined) return undefined;
+        if (!hasChildren(node)) {
+            if (!state.splitting) return undefined;
+            // Still unsplit: the cloud mode's minimum size was reached and its warning shown
+            state.splitting = splitIn(holder, cidr);
+            if (!state.splitting) return undefined;
+        }
+        holder = node;
     }
-    if (parsed.requests.length === 0) {
-        allocationResults.innerHTML = alertBox('warning', 'Please enter subnet requirements');
+    return holder[alloc.cidr] === undefined ? undefined : holder;
+}
+
+byId('btn_auto_allocate').addEventListener('click', () => {
+    const typedNetwork = networkInput.value;
+    const request = readAllocationRequest();
+    if (typeof request === 'string') {
+        allocationResults.innerHTML = request;
         return;
     }
     if (!validateForm()) {
@@ -1033,10 +1048,7 @@ byId('btn_auto_allocate').addEventListener('click', () => {
     try {
         const basePrefix = typedPrefix();
         const base = toCidr(family.networkOf(typedNetwork, basePrefix), basePrefix);
-        const { allocations, errors } = planAllocation(base, parsed.requests, {
-            padding,
-            alignTo,
-        });
+        const { allocations, errors } = planAllocation(base, request.requests, request);
 
         let html = '';
         if (allocations.length > 0) {
@@ -1045,40 +1057,16 @@ byId('btn_auto_allocate').addEventListener('click', () => {
                 '<h6>Allocated Subnets:</h6>',
                 allocations.map(alloc => `<strong>${escapeHtml(alloc.name)}:</strong> ${alloc.cidr}`),
             );
-
-            // Split down from the base network to each allocation, holding the place reached instead of searching
-            // from the root each time. `holders[i]` is the object that holds allocation i's subnet, if it exists.
-            const holders: (SubnetTree | undefined)[] = [];
-            let splitting = true;
-            for (const [index, alloc] of allocations.entries()) {
-                let holder: SubnetTree = app.tree;
-                for (let prefix = basePrefix; prefix <= alloc.size; prefix++) {
-                    const cidr = prefix === alloc.size ? alloc.cidr : toCidr(family.networkOf(alloc.network, prefix), prefix);
-                    const node = holder[cidr];
-                    if (node === undefined) break;
-                    if (prefix === alloc.size) {
-                        holders[index] = holder;
-                        break;
-                    }
-                    if (!hasChildren(node)) {
-                        if (!splitting) break;
-                        if (!splitIn(holder, cidr)) {
-                            // Still unsplit: the cloud mode's minimum size was reached and its warning shown
-                            splitting = false;
-                            break;
-                        }
-                    }
-                    holder = node;
-                }
-            }
+            const state = { splitting: true };
+            const holders = allocations.map(alloc => splitDownTo(alloc, basePrefix, state));
             // The requests stay as typed. Writing the spare blocks back would turn them into requests.
-            for (const [index, alloc] of allocations.entries()) {
+            allocations.forEach((alloc, index) => {
                 const holder = holders[index];
                 if (holder !== undefined) setProperty(holder, alloc.cidr, 'note', alloc.name);
-            }
+            });
             renderTable();
         }
-        if (errors.length > 0) html += alertList('danger', '<h6>Errors:</h6>', errors.map(escapeHtml));
+        html += alertList('danger', '<h6>Errors:</h6>', errors.map(escapeHtml));
 
         allocationResults.innerHTML = html;
         updateBrowserHistory();
@@ -1094,7 +1082,7 @@ byId('btn_auto_allocate').addEventListener('click', () => {
 byId('btn_validate_alignment').addEventListener('click', () => {
     // The design's own size: the form can hold one that was typed and never applied
     const analysis = analyzeNetwork(app.tree, app.basePrefix);
-    let html = alertBox(
+    const html = alertBox(
         'info',
         '<h6>Network Analysis:</h6><ul class="mb-0">' +
             `<li><strong>Total Subnets:</strong> ${analysis.totalSubnets}</li>` +
@@ -1103,10 +1091,8 @@ byId('btn_validate_alignment').addEventListener('click', () => {
             '</ul>',
     );
 
-    if (analysis.issues.length === 0 && analysis.warnings.length === 0) {
-        html += alertBox('success', 'All subnets are properly aligned with no gaps!');
-    }
-    if (analysis.issues.length > 0) html += alertList('danger', '<h6>Issues Found:</h6>', analysis.issues.map(escapeHtml));
-    if (analysis.warnings.length > 0) html += alertList('warning', '<h6>Gaps Detected:</h6>', analysis.warnings.map(escapeHtml));
-    allocationResults.innerHTML = html;
+    const problems =
+        alertList('danger', '<h6>Issues Found:</h6>', analysis.issues.map(escapeHtml)) +
+        alertList('warning', '<h6>Gaps Detected:</h6>', analysis.warnings.map(escapeHtml));
+    allocationResults.innerHTML = html + (problems || alertBox('success', 'All subnets are properly aligned with no gaps!'));
 });

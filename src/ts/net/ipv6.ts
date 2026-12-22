@@ -1,7 +1,7 @@
 // IPv6 and prefix maths on bigint.
 // RFC 4291 section 2.2 defines the text forms this reads. RFC 5952 section 4 defines the one form it writes.
 
-import { cidrParts, toCidr, type Cidr, type Family, type SubnetFacts } from './family.js';
+import { cidrParts, containsWith, toCidr, type Cidr, type Family, type SubnetFacts } from './family.js';
 
 declare const brand: unique symbol;
 
@@ -14,8 +14,9 @@ const ALL_ONES = (1n << 128n) - 1n;
 // --- Text ------------------------------------------------------------------------------------------
 
 const GROUP = /^[0-9a-f]{1,4}$/i;
-const DOTTED_TAIL =
-    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+/** 0 to 255, without leading zeros. */
+const OCTET = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+const DOTTED_TAIL = new RegExp(`^${Array(4).fill(OCTET).join('\\.')}$`);
 
 /** One side of a "::", as 16-bit groups. A dotted IPv4 tail counts as two groups and is allowed last only. */
 function readGroups(text: string, mayEndDotted: boolean): number[] | null {
@@ -53,19 +54,16 @@ const PARSED = new Map<string, Ipv6 | null>();
 const PARSED_LIMIT = 32768;
 
 function readIpv6(text: string): Ipv6 | null {
-    const gap = text.indexOf('::');
-    let groups: number[];
-    if (gap === -1) {
-        const all = readGroups(text, true);
-        if (all === null || all.length !== 8) return null;
-        groups = all;
-    } else {
-        if (text.indexOf('::', gap + 1) !== -1) return null;
-        const head = readGroups(text.slice(0, gap), false);
-        const tail = readGroups(text.slice(gap + 2), true);
-        if (head === null || tail === null || head.length + tail.length > 7) return null;
-        groups = [...head, ...new Array<number>(8 - head.length - tail.length).fill(0), ...tail];
-    }
+    const [before = '', after, extra] = text.split('::');
+    if (extra !== undefined) return null;
+    // Without a "::" every group is written out, and the text before it is all there is
+    const head = readGroups(before, after === undefined);
+    const tail = readGroups(after ?? '', true);
+    if (head === null || tail === null) return null;
+    const zeros = 8 - head.length - tail.length;
+    // A "::" stands for at least one zero group, and without one there are eight groups
+    if (after === undefined ? zeros !== 0 : zeros < 1) return null;
+    const groups = [...head, ...new Array<number>(zeros).fill(0), ...tail];
     let value = 0n;
     for (const group of groups) value = (value << 16n) | BigInt(group);
     return value as Ipv6;
@@ -88,21 +86,18 @@ const hex = (group: number): string => group.toString(16);
  */
 export function formatIpv6(address: bigint): string {
     const groups = groupsOf(address);
-    let bestStart = -1;
-    let bestLength = 0;
-    let runStart = -1;
-    for (let index = 0; index <= 8; index++) {
-        if (index < 8 && groups[index] === 0) {
-            if (runStart === -1) runStart = index;
-        } else if (runStart !== -1) {
-            if (index - runStart > bestLength) {
-                bestStart = runStart;
-                bestLength = index - runStart;
-            }
-            runStart = -1;
+    // The run must be longer than one group, and longer than any before it
+    let bestStart = 0;
+    let bestLength = 1;
+    for (let start = 0; start < 8; start++) {
+        let end = start;
+        while (groups[end] === 0) end++;
+        if (end - start > bestLength) {
+            bestStart = start;
+            bestLength = end - start;
         }
     }
-    if (bestLength < 2) return groups.map(hex).join(':');
+    if (bestLength === 1) return groups.map(hex).join(':');
     return `${groups.slice(0, bestStart).map(hex).join(':')}::${groups
         .slice(bestStart + bestLength)
         .map(hex)
@@ -273,13 +268,7 @@ export const ipv6: Family = {
         const upper = lower | (1n << BigInt(BITS - prefix - 1));
         return [toCidr(formatIpv6(lower), prefix + 1), toCidr(formatIpv6(upper), prefix + 1)];
     },
-    contains(outer, inner) {
-        const [outerAddress, outerPrefix] = cidrParts(outer);
-        const [innerAddress, innerPrefix] = cidrParts(inner);
-        const start = read(outerAddress);
-        const target = read(innerAddress);
-        return outerPrefix <= innerPrefix && target >= start && target <= lastAddress(start, outerPrefix);
-    },
+    contains: containsWith(read, lastAddress),
     compare(a, b) {
         const left = read(a);
         const right = read(b);

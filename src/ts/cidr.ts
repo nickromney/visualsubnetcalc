@@ -20,6 +20,10 @@ interface Kind {
     groupPattern: RegExp;
     groupLength: number;
     radix: number;
+    /** What a box is called, and what to type in it. */
+    groupName: string;
+    inputMode: string;
+    groupError: string;
     example: string;
     read(address: string): bigint;
     format(value: bigint): string;
@@ -34,6 +38,9 @@ const KINDS: readonly Kind[] = [
         groupPattern: /^(25[0-5]|2[0-4]\d|1?\d?\d)$/,
         groupLength: 3,
         radix: 10,
+        groupName: 'Octet',
+        inputMode: 'numeric',
+        groupError: 'Each part of an IPv4 address is a number from 0 to 255.',
         example: '10.0.0.0/16',
         read: address => BigInt(readIpv4(address)),
         format: value => formatIpv4(Number(value)),
@@ -46,6 +53,9 @@ const KINDS: readonly Kind[] = [
         groupPattern: /^[0-9a-f]{1,4}$/i,
         groupLength: 4,
         radix: 16,
+        groupName: 'Group',
+        inputMode: 'text',
+        groupError: 'Each part of an IPv6 address is up to four hex digits.',
         example: '2001:db8::/48',
         read: address => parseIpv6(address) ?? 0n,
         format: formatIpv6,
@@ -75,13 +85,12 @@ function showError(message: string): void {
 
 /** Builds the boxes and bits for the family. Their values are filled in by show(). */
 function build(): void {
-    const groupNames = kind.family.id === 'ipv4' ? 'Octet' : 'Group';
     let html = '';
     for (let group = 0; group < groupCount(); group++) {
         // Four colours in turn, so that each box's bits can be told from its neighbours'
         html +=
             `<div class="cidr-group cidr-hue-${group % 4}">` +
-            `<input class="cidr-group-value" data-group="${group}" aria-label="${groupNames} ${group + 1}" type="text" inputmode="${kind.radix === 10 ? 'numeric' : 'text'}" maxlength="${kind.groupLength}" autocomplete="off" spellcheck="false">` +
+            `<input class="cidr-group-value" data-group="${group}" aria-label="${kind.groupName} ${group + 1}" type="text" inputmode="${kind.inputMode}" maxlength="${kind.groupLength}" autocomplete="off" spellcheck="false">` +
             '<div class="cidr-group-bits">';
         for (let offset = 0; offset < kind.groupBits; offset++) {
             html += `<button type="button" class="cidr-bit" data-bit="${group * kind.groupBits + offset}"></button>`;
@@ -135,6 +144,18 @@ function showFacts(): void {
     factsBox.innerHTML = rows.map(([name, text]) => `<div class="cidr-card"><dt>${name}</dt><dd>${escapeHtml(text)}</dd></div>`).join('');
 }
 
+function showBits(): void {
+    for (const button of bitsBox.querySelectorAll<HTMLElement>('[data-bit]')) {
+        const index = Number(button.dataset['bit']);
+        const bit = (value >> BigInt(kind.bits - 1 - index)) & 1n;
+        const network = index < prefix;
+        button.textContent = String(bit);
+        button.classList.toggle('network', network);
+        button.setAttribute('aria-pressed', String(bit === 1n));
+        button.setAttribute('aria-label', `Bit ${index + 1}, ${network ? 'network' : 'host'}, ${bit}`);
+    }
+}
+
 /**
  * Shows the block. The box being typed in is left alone, so "010" or an empty box is not rewritten under
  * the cursor. The address bar follows without a new history entry, so that Back leaves the page.
@@ -151,15 +172,7 @@ function show(): void {
         prefixBox.classList.remove('is-invalid');
     }
     slider.value = String(prefix);
-    for (const button of bitsBox.querySelectorAll<HTMLElement>('[data-bit]')) {
-        const index = Number(button.dataset['bit']);
-        const bit = (value >> BigInt(kind.bits - 1 - index)) & 1n;
-        const network = index < prefix;
-        button.textContent = String(bit);
-        button.classList.toggle('network', network);
-        button.setAttribute('aria-pressed', String(bit === 1n));
-        button.setAttribute('aria-label', `Bit ${index + 1}, ${network ? 'network' : 'host'}, ${bit}`);
-    }
+    showBits();
     showFacts();
     if (!bitsBox.querySelector('.is-invalid')) showError('');
 
@@ -169,13 +182,9 @@ function show(): void {
 
 /** Shows a block given as text, such as "10.0.0.0/24" or "2001:db8::". Returns false when it is not one. */
 function open(text: string): boolean {
-    const trimmed = text.trim();
-    const slash = trimmed.lastIndexOf('/');
-    const address = slash > 0 ? trimmed.slice(0, slash).trim() : trimmed;
+    const [address, length] = splitBlock(text);
     const found = KINDS.find(candidate => candidate.family.isAddress(address));
     if (!found) return false;
-    const length = slash > 0 ? trimmed.slice(slash + 1).trim() : '';
-    const typed = /^\d{1,3}$/.test(length) ? Number(length) : NaN;
     if (found !== kind || bitsBox.childElementCount === 0) {
         kind = found;
         build();
@@ -183,40 +192,52 @@ function open(text: string): boolean {
         prefix = Math.min(prefix, kind.bits);
     }
     value = kind.read(address);
-    if (typed >= 0 && typed <= kind.bits) prefix = typed;
-    (document.activeElement instanceof HTMLElement ? document.activeElement : null)?.blur();
+    prefix = readPrefix(length) ?? prefix;
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     show();
     return true;
 }
 
+/** The address and the prefix length of a block written as text. Either can be blank or wrong. */
+function splitBlock(text: string): [address: string, length: string] {
+    const trimmed = text.trim();
+    const slash = trimmed.lastIndexOf('/');
+    return slash > 0 ? [trimmed.slice(0, slash).trim(), trimmed.slice(slash + 1).trim()] : [trimmed, ''];
+}
+
+/** A prefix length for the family on the page, or null when the text is not one. */
+function readPrefix(text: string): number | null {
+    const typed = /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+    return typed <= kind.bits ? typed : null;
+}
+
 // --- Typing in the boxes -------------------------------------------------------------------------------
+
+/** Takes the prefix length typed in its box. Returns what is wrong with it, or '' when it was taken. */
+function typePrefix(input: HTMLInputElement): string {
+    const typed = readPrefix(input.value);
+    if (typed === null) return `The prefix length is a whole number from 0 to ${kind.bits}.`;
+    prefix = typed;
+    return '';
+}
+
+/** Takes the value typed in a group's box. Returns what is wrong with it, or '' when it was taken. */
+function typeGroup(input: HTMLInputElement): string {
+    if (!kind.groupPattern.test(input.value)) return kind.groupError;
+    const shift = BigInt(kind.bits - (Number(input.dataset['group']) + 1) * kind.groupBits);
+    const mask = ((1n << BigInt(kind.groupBits)) - 1n) << shift;
+    value = (value & ~mask) | (BigInt(parseInt(input.value, kind.radix)) << shift);
+    return '';
+}
 
 bitsBox.addEventListener('input', event => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement)) return;
-    if (input.id === 'cidr_prefix') {
-        const typed = /^\d{1,3}$/.test(input.value) ? Number(input.value) : NaN;
-        const valid = typed >= 0 && typed <= kind.bits;
-        input.classList.toggle('is-invalid', !valid);
-        if (!valid) {
-            showError(`The prefix length is a whole number from 0 to ${kind.bits}.`);
-            return;
-        }
-        prefix = typed;
-    } else {
-        const valid = kind.groupPattern.test(input.value);
-        input.classList.toggle('is-invalid', !valid);
-        if (!valid) {
-            showError(
-                kind.radix === 10
-                    ? 'Each part of an IPv4 address is a number from 0 to 255.'
-                    : 'Each part of an IPv6 address is up to four hex digits.',
-            );
-            return;
-        }
-        const shift = BigInt(kind.bits - (Number(input.dataset['group']) + 1) * kind.groupBits);
-        const mask = ((1n << BigInt(kind.groupBits)) - 1n) << shift;
-        value = (value & ~mask) | (BigInt(parseInt(input.value, kind.radix)) << shift);
+    const error = input.id === 'cidr_prefix' ? typePrefix(input) : typeGroup(input);
+    input.classList.toggle('is-invalid', error !== '');
+    if (error) {
+        showError(error);
+        return;
     }
     show();
 });
@@ -234,10 +255,9 @@ bitsBox.addEventListener('focusin', event => {
 bitsBox.addEventListener('keydown', event => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || input.dataset['group'] === undefined) return;
-    const next =
-        event.key === '/' ? prefixInput() : event.key === kind.separator ? groupInputs()[Number(input.dataset['group']) + 1] : undefined;
     if (event.key !== '/' && event.key !== kind.separator) return;
     event.preventDefault();
+    const next = event.key === '/' ? prefixInput() : groupInputs()[Number(input.dataset['group']) + 1];
     next?.focus();
 });
 

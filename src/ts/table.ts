@@ -118,10 +118,10 @@ export function forgetRow(tr: Element): void {
     if (memo) memo.signature = null;
 }
 
-function rememberRow(tr: Element, row: PlacedRow, mode: OperatingMode): void {
+function rememberRow(tr: Element, row: PlacedRow, mode: OperatingMode, signature: string | null = row.signature): void {
     memos.set(tr, {
         cidr: row.cidr,
-        signature: row.signature,
+        signature,
         joinKey: row.joinKey,
         colspan: row.colspan,
         joinSpans: row.joins.map(join => join.span),
@@ -158,7 +158,7 @@ function collectRows(tree: SubnetTree): { rows: TableRow[]; maxDepth: number } {
     const walk = (level: SubnetTree | SubnetNode, depth: number, parent: Ancestor | null): void => {
         for (const cidr in level) {
             if (!isSubnetKey(cidr)) continue;
-            if (depth + 1 > maxDepth) maxDepth = depth + 1;
+            maxDepth = Math.max(maxDepth, depth + 1);
             const node = level[cidr] as SubnetNode;
             const [network, prefix] = cidrParts(cidr);
             if (hasChildren(node)) {
@@ -224,11 +224,17 @@ function joinCells(row: TableRow, index: number, start: number, end: number, com
     return joins;
 }
 
+/** Sets a property only when it would change, so that the browser has nothing to lay out again. */
+function update<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {
+    if (target[key] !== value) target[key] = value;
+}
+
 /**
  * Changes the text of a cell that holds only text. Changing the text node keeps its layout object, where
  * setting textContent would replace the node and make the browser build a new one.
  */
-function setText(cell: Element, text: string): void {
+function setText(cell: Element | null, text: string): void {
+    if (!cell || cell.textContent === text) return;
     const node = cell.firstChild;
     if (node instanceof Text && node === cell.lastChild && text !== '') {
         node.data = text;
@@ -255,20 +261,22 @@ function additionalCellsHtml(row: TableRow, facts: SubnetFacts): string {
     );
 }
 
+/** The row's colour and its name, and in the list how deep the row is in the design. */
+function rowStyle(row: TableRow, compact: boolean): string {
+    const style = [row.color && `background-color: ${row.color}`, compact && `--depth: ${row.depth}`].filter(Boolean).join('; ');
+    const title = row.color && ` title="Colour: ${escapeHtml(colourName(row.color))}"`;
+    return (style && ` style="${style}"`) + title;
+}
+
 function rowHtml(row: PlacedRow, mode: OperatingMode): string {
     const facts = factsFor(row.network, row.prefix, mode);
     const network = escapeHtml(row.network);
     const prefix = row.prefix;
     const rowId = rowIdFor(row);
     const cidr = `${network}/${prefix}`;
-    const rowClass = facts.rowClass === '' ? '' : ` class="${facts.rowClass}"`;
+    const rowClass = facts.rowClass && ` class="${facts.rowClass}"`;
     const compact = drawn.compact;
-    // The list marks how deep a row is in the design
-    const depth = compact ? `--depth: ${row.depth}` : '';
-    const style =
-        row.color === ''
-            ? depth && ` style="${depth}"`
-            : ` style="background-color: ${row.color}${depth && `; ${depth}`}" title="Colour: ${escapeHtml(colourName(row.color))}"`;
+    const style = rowStyle(row, compact);
     // Opens the CIDR page in this tab. Back returns to the design.
     const address = `<a href="cidr#${cidr}" class="text-decoration-underline" data-tooltip="Explain this block">${cidr}</a>`;
     const cell = (header: string, className: string, text: string): string =>
@@ -295,43 +303,35 @@ function rowHtml(row: PlacedRow, mode: OperatingMode): string {
  * the mode and the additional columns. It ends up as the HTML rowHtml would write.
  */
 function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo, mode: OperatingMode): void {
-    if (known.additionalColumns !== app.additionalColumns) {
-        if (app.additionalColumns) {
-            tr.querySelector('td.row_address')?.insertAdjacentHTML(
-                'afterend',
-                additionalCellsHtml(row, factsFor(row.network, row.prefix, mode)),
-            );
-        } else {
-            for (const cell of tr.querySelectorAll('td.additional-column')) cell.remove();
-        }
-        known.additionalColumns = app.additionalColumns;
-    }
+    if (known.additionalColumns !== app.additionalColumns) showAdditionalCells(tr, row, mode);
     if (known.mode !== mode) {
         // Of the facts rowHtml draws, only these two take the mode into account
         const facts = factsFor(row.network, row.prefix, mode);
-        const usable = tr.querySelector('td.row_usable');
-        if (usable && usable.textContent !== facts.usable) setText(usable, facts.usable);
-        const hosts = tr.querySelector('td.row_hosts');
-        if (hosts && hosts.textContent !== facts.hosts) setText(hosts, facts.hosts);
-        known.mode = mode;
+        setText(tr.querySelector('td.row_usable'), facts.usable);
+        setText(tr.querySelector('td.row_hosts'), facts.hosts);
     }
-    if (known.depth !== row.depth) {
-        // The same subnet under another base network
-        if (known.compact) tr.style.setProperty('--depth', String(row.depth));
-        known.depth = row.depth;
-    }
+    // The same subnet under another base network
+    if (known.depth !== row.depth && known.compact) tr.style.setProperty('--depth', String(row.depth));
     if (known.colspan !== row.colspan) {
         const split = tr.querySelector<HTMLTableCellElement>('td.split');
         if (split) split.colSpan = row.colspan;
-        known.colspan = row.colspan;
     }
     if (row.joins.some((join, index) => join.span !== known.joinSpans[index])) {
-        const cells = tr.querySelectorAll<HTMLTableCellElement>('td.join');
-        row.joins.forEach((join, index) => {
-            const cell = cells[index];
-            if (cell) cell.rowSpan = join.span;
+        tr.querySelectorAll<HTMLTableCellElement>('td.join').forEach((cell, index) => {
+            cell.rowSpan = row.joins[index]?.span ?? cell.rowSpan;
         });
-        known.joinSpans = row.joins.map(join => join.span);
+    }
+    // A row that was edited in place stays marked, so that the next change to the design draws it again
+    rememberRow(tr, row, mode, known.signature);
+}
+
+function showAdditionalCells(tr: HTMLTableRowElement, row: PlacedRow, mode: OperatingMode): void {
+    for (const cell of tr.querySelectorAll('td.additional-column')) cell.remove();
+    if (app.additionalColumns) {
+        tr.querySelector('td.row_address')?.insertAdjacentHTML(
+            'afterend',
+            additionalCellsHtml(row, factsFor(row.network, row.prefix, mode)),
+        );
     }
 }
 
@@ -341,13 +341,15 @@ function patchRow(tr: HTMLTableRowElement, row: PlacedRow, known: RowMemo, mode:
 // the same when only some rows are drawn. The table is in a monospace font, so text is measured in ch.
 
 /** A deep tree has many Join columns, so the Note column gives up width to them. */
-function notesShare(maxDepth: number): number {
-    if (maxDepth > 20) return 10;
-    if (maxDepth > 15) return 15;
-    if (maxDepth > 10) return 20;
-    if (maxDepth > 5) return 25;
-    return 30;
-}
+const NOTE_SHARES = [
+    [20, 10],
+    [15, 15],
+    [10, 20],
+    [5, 25],
+] as const;
+
+/** The Note column's share of the table, in percent: deeper than the first number, the second. */
+const notesShare = (maxDepth: number): number => NOTE_SHARES.find(([depth]) => maxDepth > depth)?.[1] ?? 30;
 
 const longestWord = (text: string): number => Math.max(0, ...text.split(/\s+/).map(word => word.length));
 
@@ -361,6 +363,98 @@ let drawnColumns = '';
 /** The width in pixels that the page gives the table, once the browser has reported it. */
 let roomForTable: number | null = null;
 
+/** The longest text of each column, in characters, over every row of the design. */
+interface TextWidths {
+    address: number;
+    ip: number;
+    prefix: number;
+    mask: number;
+    type: number;
+    hosts: number;
+    rangeFull: number;
+    rangeWord: number;
+    usableFull: number;
+    usableWord: number;
+    usableWraps: boolean;
+}
+
+function measureText(rows: readonly TableRow[], mode: OperatingMode): TextWidths {
+    const widths: TextWidths = {
+        address: 0,
+        ip: 0,
+        prefix: 0,
+        mask: 0,
+        type: 0,
+        hosts: 0,
+        rangeFull: 0,
+        rangeWord: 0,
+        usableFull: 0,
+        usableWord: 0,
+        usableWraps: false,
+    };
+    for (const row of rows) {
+        const facts = factsFor(row.network, row.prefix, mode);
+        widths.address = Math.max(widths.address, row.cidr.length);
+        widths.ip = Math.max(widths.ip, row.network.length);
+        widths.prefix = Math.max(widths.prefix, row.prefix);
+        widths.mask = Math.max(widths.mask, facts.mask.length);
+        widths.type = Math.max(widths.type, facts.typeLabel.length);
+        widths.hosts = Math.max(widths.hosts, facts.hosts.length);
+        widths.rangeFull = Math.max(widths.rangeFull, facts.range.length);
+        widths.usableFull = Math.max(widths.usableFull, facts.usable.length);
+        // Text no longer than the longest word so far cannot hold a longer one
+        if (facts.range.length > widths.rangeWord) widths.rangeWord = Math.max(widths.rangeWord, longestWord(facts.range));
+        if (facts.usable.length > widths.usableWord) {
+            widths.usableWord = Math.max(widths.usableWord, longestWord(facts.usable));
+            widths.usableWraps ||= facts.usable.includes(' ');
+        }
+    }
+    return widths;
+}
+
+/** A column's characters of text and rem of padding. A column that stretches takes a share of the room left over. */
+interface Column {
+    ch: number;
+    rem: number;
+    stretch: boolean;
+}
+
+function columnsFor(widths: TextWidths, oneLine: boolean): Column[] {
+    const columns: Column[] = [];
+    const add = (ch: number, heading: string, rem: number, stretch = false): void => {
+        columns.push({ ch: Math.max(ch, longestWord(heading)), rem, stretch });
+    };
+    add(widths.address, 'Network Address', 1);
+    if (app.additionalColumns) {
+        add(widths.ip, 'IP', 0.5);
+        add(String(widths.prefix).length + 1, 'CIDR', 0.5);
+        add(widths.mask, family.columns.mask, 0.5);
+        add(widths.type, 'Type', 0.5);
+        add(4, 'VLAN', 1);
+    }
+    // Range takes the room left over. Usable shares it when its text is of a similar length, as in IPv4.
+    add(oneLine ? widths.rangeFull : widths.rangeWord, 'Range of Addresses', 1, true);
+    const usableStretches = widths.usableWraps && widths.usableFull * 2 >= widths.rangeFull;
+    // The heading names the cloud mode, as in "Usable IPs (Azure)"
+    add(usableStretches && !oneLine ? widths.usableWord : widths.usableFull, `${family.columns.usable} (Azure)`, 1, usableStretches);
+    add(widths.hosts, family.columns.hosts, 1);
+    return columns;
+}
+
+/** Writes the column widths and the table's least width, when they differ from the last ones written. */
+function writeColumns(table: HTMLElement, html: string, minWidth: string): void {
+    const layout = `${minWidth}|${html}`;
+    if (layout === drawnColumns) return;
+    let group = table.querySelector('colgroup');
+    if (!group) {
+        group = document.createElement('colgroup');
+        table.prepend(group);
+    }
+    group.innerHTML = html;
+    table.style.minWidth = minWidth;
+    drawnColumns = layout;
+}
+
 /**
  * Sets the column widths, the table's least width and how many columns the Note heading spans.
  * Returns how many columns the table shows.
@@ -368,7 +462,8 @@ let roomForTable: number | null = null;
 function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: OperatingMode, oneLine: boolean): number {
     const table = byId('calc');
     table.classList.toggle('compact', drawn.compact);
-    if (table.dataset['mode'] !== mode) table.dataset['mode'] = mode;
+    table.classList.toggle('one-line', oneLine);
+    update(table.dataset, 'mode', mode);
     if (drawn.compact) {
         // The list has no columns to size: main.css lays each row out
         if (drawnColumns !== 'compact') {
@@ -376,59 +471,10 @@ function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: Operat
             table.style.minWidth = '';
             drawnColumns = 'compact';
         }
-        table.classList.toggle('one-line', oneLine);
         return 1;
     }
     const mutateColumns = table.classList.contains('split-join-hidden') ? 0 : maxDepth;
-
-    let address = 0,
-        ip = 0,
-        mask = 0,
-        type = 0,
-        hosts = 0,
-        prefixDigits = 0;
-    let rangeFull = 0,
-        rangeWord = 0,
-        usableFull = 0,
-        usableWord = 0,
-        usableWraps = false;
-    for (const row of rows) {
-        const facts = factsFor(row.network, row.prefix, mode);
-        if (row.cidr.length > address) address = row.cidr.length;
-        if (row.network.length > ip) ip = row.network.length;
-        if (row.prefix > prefixDigits) prefixDigits = row.prefix;
-        if (facts.mask.length > mask) mask = facts.mask.length;
-        if (facts.typeLabel.length > type) type = facts.typeLabel.length;
-        if (facts.hosts.length > hosts) hosts = facts.hosts.length;
-        // Text no longer than the longest word so far cannot hold a longer one
-        if (facts.range.length > rangeFull) rangeFull = facts.range.length;
-        if (facts.range.length > rangeWord) rangeWord = Math.max(rangeWord, longestWord(facts.range));
-        if (facts.usable.length > usableFull) usableFull = facts.usable.length;
-        if (facts.usable.length > usableWord) {
-            usableWord = Math.max(usableWord, longestWord(facts.usable));
-            usableWraps ||= facts.usable.includes(' ');
-        }
-    }
-
-    // Characters of text and rem of padding. A column that stretches takes a share of the room left over.
-    const columns: { ch: number; rem: number; stretch: boolean }[] = [];
-    const add = (ch: number, heading: string, rem: number, stretch = false): void => {
-        columns.push({ ch: Math.max(ch, longestWord(heading)), rem, stretch });
-    };
-    add(address, 'Network Address', 1);
-    if (app.additionalColumns) {
-        add(ip, 'IP', 0.5);
-        add(String(prefixDigits).length + 1, 'CIDR', 0.5);
-        add(mask, family.columns.mask, 0.5);
-        add(type, 'Type', 0.5);
-        add(4, 'VLAN', 1);
-    }
-    // Range takes the room left over. Usable shares it when its text is of a similar length, as in IPv4.
-    add(oneLine ? rangeFull : rangeWord, 'Range of Addresses', 1, true);
-    const usableStretches = usableWraps && usableFull * 2 >= rangeFull;
-    // The heading names the cloud mode, as in "Usable IPs (Azure)"
-    add(usableStretches && !oneLine ? usableWord : usableFull, `${family.columns.usable} (Azure)`, 1, usableStretches);
-    add(hosts, family.columns.hosts, 1);
+    const columns = columnsFor(measureText(rows, mode), oneLine);
 
     let ch = 0;
     let rem = mutateColumns * MUTATE_COLUMN_REM;
@@ -448,35 +494,18 @@ function layOutColumns(rows: readonly TableRow[], maxDepth: number, mode: Operat
             ? `${share}%`
             : `max(${NOTE_MIN_REM}rem, min(${(roomForTable * share) / 100}px, calc(${roomForTable}px - (${others}))))`;
     html += `<col style="width: ${note}">` + `<col style="width: ${MUTATE_COLUMN_REM}rem">`.repeat(mutateColumns);
-    const minWidth = `calc(${others} + ${NOTE_MIN_REM}rem)`;
-
-    const layout = `${minWidth}|${html}`;
-    if (layout !== drawnColumns) {
-        let group = table.querySelector('colgroup');
-        if (!group) {
-            group = document.createElement('colgroup');
-            table.prepend(group);
-        }
-        group.innerHTML = html;
-        table.style.minWidth = minWidth;
-        drawnColumns = layout;
-    }
-    const noteHeading = byId('noteHeader', HTMLTableCellElement);
-    if (noteHeading.colSpan !== 1 + mutateColumns) noteHeading.colSpan = 1 + mutateColumns;
-    table.classList.toggle('one-line', oneLine);
+    writeColumns(table, html, `calc(${others} + ${NOTE_MIN_REM}rem)`);
+    update(byId('noteHeader', HTMLTableCellElement), 'colSpan', 1 + mutateColumns);
     return columns.length + 1 + mutateColumns;
-}
-
-function setBodyAttribute(name: string, value: string): void {
-    if (document.body.getAttribute(name) !== value) document.body.setAttribute(name, value);
 }
 
 /** The printed page carries the network as its title and the address it was printed from. */
 function updatePrintAttributes(): void {
     const network = inputById('network').value;
     const prefix = inputById('netsize').value;
-    if (network && prefix) setBodyAttribute('data-print-title', `${network}/${prefix}`);
-    setBodyAttribute('data-print-url', window.location.href);
+    const { dataset } = document.body;
+    if (network && prefix) update(dataset, 'printTitle', `${network}/${prefix}`);
+    update(dataset, 'printUrl', window.location.href);
 
     let footer = document.querySelector('.print-footer');
     if (!footer) {
@@ -484,8 +513,7 @@ function updatePrintAttributes(): void {
         footer.className = 'print-footer';
         byId('calc').after(footer);
     }
-    const footerText = `URL: ${window.location.href}`;
-    if (footer.textContent !== footerText) footer.textContent = footerText;
+    update(footer, 'textContent', `URL: ${window.location.href}`);
 }
 
 // --- The window of drawn rows ----------------------------------------------------------------------------
@@ -524,11 +552,11 @@ function makeSpacer(): HTMLTableRowElement {
     return tr;
 }
 
-function sizeSpacer(spacer: HTMLTableRowElement, rowCount: number, columns: number): void {
+function sizeSpacer(spacer: HTMLTableRowElement, rowCount: number, columns: number): HTMLTableRowElement {
     const cell = spacer.firstElementChild as HTMLTableCellElement;
-    if (cell.colSpan !== columns) cell.colSpan = columns;
-    const height = `${rowCount * (rowPitch ?? ROW_PITCH_GUESS)}px`;
-    if (cell.style.height !== height) cell.style.height = height;
+    update(cell, 'colSpan', columns);
+    update(cell.style, 'height', `${rowCount * (rowPitch ?? ROW_PITCH_GUESS)}px`);
+    return spacer;
 }
 
 /** The first row on screen and how many fit, going by the scroll position. */
@@ -587,92 +615,112 @@ function draw(designChanged: boolean): void {
     drawn.compact = compact;
     const { start, end, windowed } = chooseWindow(tbody, rows.length);
     const columns = layOutColumns(rows, maxDepth, mode, windowed);
+    const placed = placeRows(tbody, rows, start, end, maxDepth, designChanged);
 
+    spacerAbove.remove();
+    spacerBelow.remove();
+    // Mostly new rows, so one parse of the whole body is cheapest
+    const rebuild = placed.filter(row => row.tr).length * 2 < placed.length;
+    (rebuild ? rebuildRows : patchRows)(tbody, placed, mode);
+
+    drawn = { start, end, total: rows.length, windowed, compact };
+    if (windowed) {
+        rowPitch ??= measurePitch(tbody, end - start);
+        // A spacer spans the columns that show. Counting a row's cells would count hidden Split and Join cells too.
+        if (start > 0) tbody.prepend(sizeSpacer(spacerAbove, start, columns));
+        if (end < rows.length) tbody.append(sizeSpacer(spacerBelow, rows.length - end, columns));
+    }
+    updatePrintAttributes();
+}
+
+/** The rows to draw, each marked with the row already drawn for it when that row can stay. */
+function placeRows(
+    tbody: HTMLElement,
+    rows: readonly TableRow[],
+    start: number,
+    end: number,
+    maxDepth: number,
+    designChanged: boolean,
+): PlacedRow[] {
+    const { compact } = drawn;
     const previous = new Map<Cidr, HTMLTableRowElement>();
     for (const tr of tbody.children) {
         const memo = memos.get(tr);
-        if (memo && tr instanceof HTMLTableRowElement) previous.set(memo.cidr, tr);
+        if (memo) previous.set(memo.cidr, tr as HTMLTableRowElement);
     }
-
-    let reusable = 0;
     const placed: PlacedRow[] = [];
     for (let index = start; index < end; index++) {
         const row = rows[index] as TableRow;
         const joins = joinCells(row, index, start, end, compact);
-        const signature = JSON.stringify([row.note, row.color, row.vlan]);
-        const joinKey = joins.map(join => join.cidr).join(' ');
-        const next: PlacedRow = { ...row, joins, colspan: compact ? 1 : maxDepth - row.depth, signature, joinKey };
+        const next: PlacedRow = {
+            ...row,
+            joins,
+            colspan: compact ? 1 : maxDepth - row.depth,
+            signature: JSON.stringify([row.note, row.color, row.vlan]),
+            joinKey: joins.map(join => join.cidr).join(' '),
+        };
         const tr = previous.get(row.cidr);
-        const known = tr && memos.get(tr);
-        if (
-            tr &&
-            known &&
-            known.compact === compact &&
-            known.joinKey === joinKey &&
-            (known.signature === signature || (known.signature === null && !designChanged))
-        ) {
-            next.tr = tr;
-            reusable++;
-        }
+        if (tr && canKeep(memos.get(tr), next, designChanged)) next.tr = tr;
         placed.push(next);
     }
+    return placed;
+}
 
-    spacerAbove.remove();
-    spacerBelow.remove();
-    if (reusable * 2 < placed.length) {
-        // Mostly new rows, so one parse of the whole body is cheapest
-        leaveFieldIn(tbody, new Set());
-        tbody.innerHTML = placed.map(row => rowHtml(row, mode)).join('');
-        placed.forEach((row, index) => {
-            const tr = tbody.children[index];
-            if (tr) rememberRow(tr, row, mode);
-        });
-    } else {
-        const kept = new Set<Element>(placed.flatMap(row => (row.tr ? [row.tr] : [])));
-        leaveFieldIn(tbody, kept);
-        for (const tr of [...tbody.children]) {
-            if (!kept.has(tr)) tr.remove();
-        }
-        let cursor = tbody.firstElementChild;
-        for (const row of placed) {
-            let tr = row.tr;
-            const known = tr && memos.get(tr);
-            if (tr && known) {
-                // A kept row that was edited in place stays marked, so that the next change to the design draws it again
-                patchRow(tr, row, known, mode);
-            } else {
-                const holder = document.createElement('tbody');
-                holder.innerHTML = rowHtml(row, mode);
-                tr = holder.firstElementChild as HTMLTableRowElement;
-                rememberRow(tr, row, mode);
-            }
-            if (tr === cursor) {
-                cursor = cursor.nextElementSibling;
-            } else {
-                tbody.insertBefore(tr, cursor);
-            }
+/** A drawn row can stay when it has the same cells and shows the same note, colour and VLAN ID. */
+function canKeep(known: RowMemo | undefined, row: PlacedRow, designChanged: boolean): boolean {
+    return (
+        known !== undefined &&
+        known.compact === drawn.compact &&
+        known.joinKey === row.joinKey &&
+        (known.signature === row.signature || (known.signature === null && !designChanged))
+    );
+}
+
+function rebuildRows(tbody: HTMLElement, placed: readonly PlacedRow[], mode: OperatingMode): void {
+    leaveFieldIn(tbody, new Set());
+    tbody.innerHTML = placed.map(row => rowHtml(row, mode)).join('');
+    placed.forEach((row, index) => {
+        rememberRow(tbody.children[index] as Element, row, mode);
+    });
+}
+
+/** Keeps the rows that can stay, changing them in place, and puts new rows between them. */
+function patchRows(tbody: HTMLElement, placed: readonly PlacedRow[], mode: OperatingMode): void {
+    const kept = new Set<Element>(placed.flatMap(row => (row.tr ? [row.tr] : [])));
+    leaveFieldIn(tbody, kept);
+    for (const tr of [...tbody.children]) {
+        if (!kept.has(tr)) tr.remove();
+    }
+    let cursor = tbody.firstElementChild;
+    for (const row of placed) {
+        const tr = row.tr ? keepRow(row.tr, row, mode) : newRow(row, mode);
+        if (tr === cursor) {
+            cursor = cursor.nextElementSibling;
+        } else {
+            tbody.insertBefore(tr, cursor);
         }
     }
+}
 
-    drawn = { start, end, total: rows.length, windowed, compact };
-    if (windowed) {
-        if (rowPitch === null) {
-            const first = tbody.firstElementChild;
-            const last = tbody.lastElementChild;
-            if (first && last && end > start)
-                rowPitch = (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / (end - start);
-        }
-        // A spacer spans the columns that show. Counting a row's cells would count hidden Split and Join cells too.
-        if (start > 0) {
-            sizeSpacer(spacerAbove, start, columns);
-            tbody.prepend(spacerAbove);
-        }
-        if (end < rows.length) {
-            sizeSpacer(spacerBelow, rows.length - end, columns);
-            tbody.append(spacerBelow);
-        }
-    }
-    updatePrintAttributes();
+function keepRow(tr: HTMLTableRowElement, row: PlacedRow, mode: OperatingMode): HTMLTableRowElement {
+    patchRow(tr, row, memos.get(tr) as RowMemo, mode);
+    return tr;
+}
+
+function newRow(row: PlacedRow, mode: OperatingMode): HTMLTableRowElement {
+    const holder = document.createElement('tbody');
+    holder.innerHTML = rowHtml(row, mode);
+    const tr = holder.firstElementChild as HTMLTableRowElement;
+    rememberRow(tr, row, mode);
+    return tr;
+}
+
+/** The height of one drawn row, or null when no rows are drawn. */
+function measurePitch(tbody: HTMLElement, count: number): number | null {
+    const first = tbody.firstElementChild;
+    const last = tbody.lastElementChild;
+    if (!first || !last || count <= 0) return null;
+    return (last.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / count;
 }
 
 let moveScheduled = false;
